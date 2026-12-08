@@ -1,0 +1,3571 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Собор Святого Иакова — 3D Конструктор</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #162238;
+      background-image: radial-gradient(circle at 50% 24%, #25395e 0%, #162238 64%, #0d1524 100%);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #f4efe6;
+    }
+
+    .font-serif-title {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    .glass-panel {
+      background: rgba(14, 24, 43, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(219, 181, 102, 0.28);
+      box-shadow: 0 8px 24px rgba(5, 10, 20, 0.56);
+    }
+
+    .glass-btn {
+      background: rgba(16, 27, 48, 0.9);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(219, 181, 102, 0.28);
+      color: #f4efe6;
+      transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+    }
+
+    .glass-btn:hover:not(:disabled) {
+      background: rgba(27, 43, 74, 0.96);
+      border-color: rgba(235, 196, 112, 0.62);
+    }
+
+    .glass-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .gold-btn {
+      background: linear-gradient(135deg, #edd08c 0%, #c4852f 100%);
+      color: #19130a;
+      font-weight: 700;
+      border: 1px solid rgba(250, 230, 182, 0.72);
+      box-shadow: 0 4px 14px rgba(175, 118, 36, 0.26);
+      transition: transform 0.14s ease, filter 0.16s ease, opacity 0.16s ease;
+    }
+
+    .gold-btn:hover:not(.locked) {
+      filter: brightness(1.04);
+    }
+
+    .gold-btn:active:not(.locked) {
+      transform: scale(0.96);
+    }
+
+    .gold-btn.locked {
+      opacity: 0.52;
+      filter: grayscale(0.28);
+      cursor: not-allowed;
+    }
+
+    /* Безопасный отступ слева под кнопку закрытия внешнего просмотрщика */
+    .title-badge-safe {
+      padding-left: 44px;
+    }
+
+    #parts-strip {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      scroll-behavior: smooth;
+      min-height: 68px;
+    }
+
+    #parts-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .part-card {
+      flex: 0 0 auto;
+      width: 166px;
+      min-height: 66px;
+      border-radius: 13px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 4px;
+      background: rgba(19, 32, 58, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease;
+    }
+
+    .part-card.selected {
+      background: rgba(54, 43, 24, 0.96);
+      border: 1.5px solid #e6b14a;
+      box-shadow: 0 0 0 2px rgba(230, 177, 74, 0.22);
+    }
+
+    .part-card.installed {
+      background: rgba(16, 42, 37, 0.94);
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+
+    .part-card.installed.selected {
+      border-color: #6ee7b7;
+      box-shadow: 0 0 0 2px rgba(110, 231, 183, 0.22);
+    }
+
+    .part-card-title {
+      font-size: 10.5px;
+      line-height: 1.22;
+      font-weight: 500;
+      color: #f4efe6;
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    #drawer-body.collapsed {
+      display: none;
+    }
+
+    .safe-footer {
+      padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .action-row-btn {
+      flex: 1 1 0%;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+
+    @media (min-width: 640px) {
+      .part-card {
+        width: 182px;
+        min-height: 70px;
+      }
+
+      .part-card-title {
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Верхняя панель управления -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3.5 pointer-events-none flex items-start justify-between gap-1.5 sm:gap-2">
+    <div class="glass-panel title-badge-safe rounded-2xl pr-3 py-2 sm:pr-4 sm:py-2.5 max-w-[214px] sm:max-w-xs pointer-events-auto">
+      <div class="text-[9px] sm:text-[10.5px] font-semibold tracking-wider uppercase text-amber-400 leading-tight">
+        ГАЛИСИЯ · ПЛОЩАДЬ ОБРАДОЙРО
+      </div>
+      <h1 class="font-serif-title text-[13px] sm:text-lg font-bold text-slate-100 leading-snug mt-0.5">
+        Собор Святого Иакова
+      </h1>
+    </div>
+
+    <div class="flex items-start gap-1 sm:gap-2 pointer-events-auto shrink-0">
+      <div class="glass-panel rounded-2xl px-2 py-1.5 sm:px-3 sm:py-2 text-center min-w-[58px] sm:min-w-[66px]">
+        <div class="text-[8px] sm:text-[8.5px] uppercase tracking-wider text-slate-400 font-semibold">ДЕТАЛИ</div>
+        <div id="counter-text" class="text-[11px] sm:text-sm font-bold text-amber-300 mt-0.5">0 / 38</div>
+      </div>
+
+      <button id="btn-hint" type="button" aria-label="Подсказка места установки" title="Подсказка места установки" class="glass-btn w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-sm sm:text-base font-bold text-amber-300 shrink-0">
+        ?
+      </button>
+
+      <button id="btn-interior" type="button" class="glass-btn rounded-2xl px-2 py-2 sm:px-3 sm:py-2.5 flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-sm font-semibold">
+        <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+        <span id="interior-label">Внутри</span>
+      </button>
+
+      <div class="flex flex-col gap-1.5 sm:gap-2">
+        <button id="btn-sound" type="button" aria-label="Звук" title="Звук" class="glass-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center">
+          <svg id="icon-sound-on" class="w-4 h-4 text-slate-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg id="icon-sound-off" class="w-4 h-4 text-slate-400 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+
+        <button id="btn-zoom-in" type="button" aria-label="Приблизить" title="Приблизить" class="glass-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-base font-semibold">
+          +
+        </button>
+
+        <button id="btn-zoom-out" type="button" aria-label="Отдалить" title="Отдалить" class="glass-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-base font-semibold">
+          −
+        </button>
+
+        <button id="btn-reset-cam" type="button" aria-label="Сброс ракурса" title="Сброс ракурса" class="glass-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center">
+          <svg class="w-4 h-4 text-slate-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Верхнее уведомление о статусе сборки, подсказке или блокировке справки -->
+  <div id="toast-banner" class="fixed top-24 sm:top-28 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toast-text" class="glass-panel rounded-full px-4 py-1.5 text-[11px] sm:text-xs font-medium text-amber-200 text-center max-w-[88vw] shadow-lg"></div>
+  </div>
+
+  <!-- Компактная сворачиваемая нижняя панель -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 px-1.5 pt-1.5 sm:px-2.5 sm:pt-2.5 safe-footer pointer-events-none flex flex-col items-center">
+    <div class="glass-panel rounded-2xl w-full max-w-3xl pointer-events-auto overflow-hidden">
+      <div class="px-3 py-1.5 sm:px-3.5 flex items-center justify-between gap-2 border-b border-white/10">
+        <div class="min-w-0 flex-1">
+          <div id="selected-category" class="text-[9px] font-bold uppercase tracking-wider text-amber-400 leading-tight truncate">
+            СВОБОДНЫЙ ПОДИУМ · 38 ДЕТАЛЕЙ
+          </div>
+          <div id="selected-name" class="text-xs font-semibold text-slate-100 leading-snug break-words">
+            Выберите деталь в перечне и нажмите на её место на соборе
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span class="hidden sm:inline-block text-[10px] font-medium text-amber-200/80 bg-white/5 border border-white/10 rounded-lg px-2 py-0.5">
+            360° • Тап по месту
+          </span>
+          <button id="btn-toggle-drawer" type="button" class="glass-btn rounded-xl px-2.5 py-1 text-[11px] font-semibold text-amber-200 flex items-center gap-1">
+            <span id="drawer-toggle-label">Свернуть</span>
+            <svg id="drawer-chevron" class="w-3.5 h-3.5 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="drawer-body" class="p-2 space-y-1.5">
+        <div id="parts-strip" class="w-full flex items-stretch gap-1.5 sm:gap-2 overflow-x-auto pb-0.5"></div>
+
+        <div class="flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2">
+          <button id="btn-cutaway" type="button" class="glass-btn action-row-btn rounded-xl py-1.5 text-[11px] sm:text-xs font-semibold text-center">
+            Разрез крыши
+          </button>
+          <button id="btn-restart" type="button" class="glass-btn action-row-btn rounded-xl py-1.5 text-[11px] sm:text-xs font-semibold text-center">
+            Заново
+          </button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Итоговая историческая справка (открывается только после сборки 38 / 38) -->
+  <div id="history-modal" class="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl max-w-lg w-full p-5 sm:p-6 text-slate-100 max-h-[84vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="text-[11px] uppercase tracking-wider text-amber-400 font-semibold">ИСТОРИЧЕСКАЯ СПРАВКА · 38 / 38 СОБРАНО</div>
+          <h2 class="font-serif-title text-lg sm:text-xl font-bold mt-0.5">Собор Святого Иакова</h2>
+        </div>
+        <button id="btn-close-history" type="button" aria-label="Закрыть справку" class="glass-btn w-9 h-9 rounded-xl flex items-center justify-center text-base font-bold">
+          ✕
+        </button>
+      </div>
+
+      <!-- Слот для реальной фотографии собора (укажите имя файла в REAL_PHOTO_FILENAME) -->
+      <div id="real-photo-container" class="mt-3.5 rounded-2xl overflow-hidden border border-amber-400/30 bg-slate-950/60">
+        <img id="real-photo-img" src="1796744374368.jpg" alt="Собор Святого Иакова, фасад Обрадойро" class="w-full h-44 sm:h-52 object-cover" />
+        <div id="real-photo-placeholder" class="p-4 flex flex-col items-center justify-center text-center min-h-[132px] border border-dashed border-amber-300/30 rounded-2xl hidden">
+          <div class="text-xs font-semibold text-amber-300">Слот под реальное фото собора</div>
+          <div id="real-photo-status" class="text-[11px] text-slate-400 mt-1">
+            Файл пока не задан — укажите имя файла в константе REAL_PHOTO_FILENAME
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <p>
+          <strong class="text-amber-300">Собор Святого Иакова (Catedral de Santiago de Compostela)</strong> — главный храм Галисии и цель Пути Святого Иакова. Романский собор начат в 1075 году и освящён в 1211 году, а западный фасад Обрадойро с башнями и парадной лестницей обрёл барочный облик в XVIII веке. Парадная лестница перед фасадом была построена ещё в начале XVII века.
+        </p>
+        <p>
+          <strong class="text-amber-300">Архитектура и внутреннее пространство:</strong> неф с пучковыми столбами и арками, галерея трифория, цилиндрические и конховые своды, главный алтарь над криптой святого Иакова, балдахин и кадило Ботафумейро в средокрестии.
+        </p>
+        <p>
+          <strong class="text-amber-300">Внешний ансамбль:</strong> рукава трансепта и купол средокрестия, венец капелл апсиды с контрфорсами и окнами, башня Беренгела, клуатр с арочными галереями, контрфорсами, пинаклями и каменной чашей на постаменте внутри двора. Это романский фонтан Fons Mirabilis, первоначально располагавшийся у северного входа в собор, где паломники омывались перед входом в храм, а позднее перенесённый в клуатр. Угловая башня Торре-дель-Тесоро со ступенчатым шпилем и левое крыло — Дворец Хельмиреса, отдельное средневековое здание XII века, примыкающее к собору со стороны площади Обрадойро.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Загрузка Three.js r128 и OrbitControls с резервными источниками -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // Имя файла реального фото собора (например: "santiago_real.jpg"). Когда пусто — показывается заглушка.
+    const REAL_PHOTO_FILENAME = "1796744374368.jpg";
+
+    (function syncRealPhotoSlot() {
+      const imgEl = document.getElementById('real-photo-img');
+      const placeholderEl = document.getElementById('real-photo-placeholder');
+      const statusEl = document.getElementById('real-photo-status');
+      if (!imgEl || !placeholderEl) return;
+
+      const trimmed = typeof REAL_PHOTO_FILENAME === 'string' ? REAL_PHOTO_FILENAME.trim() : '';
+      if (!trimmed) {
+        imgEl.classList.add('hidden');
+        placeholderEl.classList.remove('hidden');
+        if (statusEl) {
+          statusEl.textContent = 'Файл пока не задан — укажите имя файла в REAL_PHOTO_FILENAME';
+        }
+        return;
+      }
+
+      imgEl.onload = () => {
+        imgEl.classList.remove('hidden');
+        placeholderEl.classList.add('hidden');
+      };
+      imgEl.onerror = () => {
+        imgEl.classList.add('hidden');
+        placeholderEl.classList.remove('hidden');
+        if (statusEl) {
+          statusEl.textContent = `Не удалось загрузить файл «${trimmed}» — проверьте имя и путь к изображению`;
+        }
+      };
+      imgEl.src = trimmed;
+    })();
+
+    (function ensureThreeAndControls() {
+      function tryLoadOrbitControls(onDone) {
+        if (typeof THREE !== 'undefined' && typeof THREE.OrbitControls === 'function') {
+          onDone();
+          return;
+        }
+        const urls = [
+          'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js',
+          'https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js'
+        ];
+        let i = 0;
+        function nextUrl() {
+          if (typeof THREE !== 'undefined' && typeof THREE.OrbitControls === 'function') {
+            onDone();
+            return;
+          }
+          if (i >= urls.length) {
+            onDone();
+            return;
+          }
+          const s = document.createElement('script');
+          s.src = urls[i++];
+          s.onload = () => setTimeout(nextUrl, 10);
+          s.onerror = nextUrl;
+          document.head.appendChild(s);
+        }
+        nextUrl();
+      }
+
+      function boot() {
+        if (typeof THREE === 'undefined') {
+          const fb = document.createElement('script');
+          fb.src = 'https://unpkg.com/three@0.128.0/build/three.min.js';
+          fb.onload = () => tryLoadOrbitControls(() => startCathedralConstructor());
+          fb.onerror = () => startCathedralConstructor();
+          document.head.appendChild(fb);
+          return;
+        }
+        tryLoadOrbitControls(() => startCathedralConstructor());
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+      } else {
+        boot();
+      }
+    })();
+
+    function startCathedralConstructor() {
+      if (window.__santiagoConstructorStarted) return;
+      window.__santiagoConstructorStarted = true;
+
+      if (typeof THREE === 'undefined') {
+        const msg = document.createElement('div');
+        msg.className = 'fixed inset-0 z-50 flex items-center justify-center p-6 text-center text-amber-200 bg-slate-950/95';
+        msg.textContent = 'Не удалось загрузить библиотеку Three.js. Проверьте сеть и обновите страницу.';
+        document.body.appendChild(msg);
+        return;
+      }
+
+      const TOTAL_PARTS = 38;
+
+      // =========================================================================
+      // 1. КОНТРОЛЛЕР КАМЕРЫ (ОРБИТА, ПАНОРАМА, ПЛАВНЫЙ ЗУМ)
+      // =========================================================================
+      class CameraRig {
+        constructor(camera, domElement) {
+          this.camera = camera;
+          this.domElement = domElement;
+          this.target = new THREE.Vector3(0, 2.35, -0.55);
+          this.minDistance = 0.55;
+          this.maxDistance = 48;
+          this.useNativeOrbit = typeof THREE.OrbitControls === 'function' && Boolean(domElement);
+
+          if (this.useNativeOrbit) {
+            this.orbit = new THREE.OrbitControls(camera, domElement);
+            this.orbit.target.copy(this.target);
+            this.orbit.enableDamping = true;
+            this.orbit.dampingFactor = 0.085;
+            this.orbit.minDistance = this.minDistance;
+            this.orbit.maxDistance = this.maxDistance;
+            this.orbit.minPolarAngle = 0.06;
+            this.orbit.maxPolarAngle = Math.PI * 0.495;
+            this.orbit.update();
+          } else {
+            this.spherical = new THREE.Spherical();
+            this.sphericalDelta = new THREE.Spherical();
+            this.panOffset = new THREE.Vector3();
+            this.scale = 1;
+            this.minPolarAngle = 0.06;
+            this.maxPolarAngle = Math.PI * 0.495;
+            this.dampingFactor = 0.09;
+            this.pointers = new Map();
+            this.prevSingle = { x: 0, y: 0 };
+            this.prevPinchDist = 0;
+            this.prevPinchMid = { x: 0, y: 0 };
+            this.syncFromCamera();
+            this.bindFallbackEvents();
+          }
+        }
+
+        setMinDistance(d) {
+          this.minDistance = d;
+          if (this.useNativeOrbit && this.orbit) {
+            this.orbit.minDistance = d;
+          }
+        }
+
+        syncFromCamera() {
+          if (this.useNativeOrbit && this.orbit) {
+            this.orbit.target.copy(this.target);
+            this.orbit.update();
+            return;
+          }
+          const offset = new THREE.Vector3().subVectors(this.camera.position, this.target);
+          this.spherical.setFromVector3(offset);
+          this.sphericalDelta.set(0, 0, 0);
+          this.panOffset.set(0, 0, 0);
+          this.scale = 1;
+        }
+
+        dolly(factor) {
+          if (this.useNativeOrbit && this.orbit) {
+            const offset = new THREE.Vector3().subVectors(this.camera.position, this.orbit.target);
+            const nextLen = Math.max(this.minDistance, Math.min(this.maxDistance, offset.length() * factor));
+            offset.setLength(nextLen);
+            this.camera.position.copy(this.orbit.target).add(offset);
+            this.orbit.update();
+            return;
+          }
+          this.scale *= factor;
+        }
+
+        panFallback(deltaX, deltaY) {
+          const el = this.domElement;
+          if (!el || !el.clientHeight) return;
+          const offset = new THREE.Vector3().subVectors(this.camera.position, this.target);
+          let dist = offset.length();
+          dist *= Math.tan(((this.camera.fov / 2) * Math.PI) / 180.0);
+          const mx = (2 * deltaX * dist) / el.clientHeight;
+          const my = (2 * deltaY * dist) / el.clientHeight;
+          const vX = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 0).multiplyScalar(-mx);
+          const vY = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 1).multiplyScalar(my);
+          this.panOffset.add(vX).add(vY);
+        }
+
+        bindFallbackEvents() {
+          const el = this.domElement;
+          if (!el) return;
+          el.addEventListener('contextmenu', (e) => e.preventDefault());
+
+          el.addEventListener('pointerdown', (e) => {
+            this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button });
+            if (this.pointers.size === 1) {
+              this.prevSingle = { x: e.clientX, y: e.clientY };
+            } else if (this.pointers.size === 2) {
+              const pts = Array.from(this.pointers.values());
+              this.prevPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+              this.prevPinchMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+            }
+          });
+
+          el.addEventListener('pointermove', (e) => {
+            if (!this.pointers.has(e.pointerId)) return;
+            const prev = this.pointers.get(e.pointerId);
+            this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: prev.button });
+
+            if (this.pointers.size === 1) {
+              const dx = e.clientX - this.prevSingle.x;
+              const dy = e.clientY - this.prevSingle.y;
+              this.prevSingle = { x: e.clientX, y: e.clientY };
+              if (prev.button === 2 || e.shiftKey) {
+                this.panFallback(dx, dy);
+              } else {
+                const h = Math.max(320, el.clientHeight);
+                this.sphericalDelta.theta -= (2 * Math.PI * dx) / h;
+                this.sphericalDelta.phi -= (2 * Math.PI * dy) / h;
+              }
+            } else if (this.pointers.size === 2) {
+              const pts = Array.from(this.pointers.values());
+              const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+              const mid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+              if (this.prevPinchDist > 5 && dist > 5) {
+                this.scale *= this.prevPinchDist / dist;
+              }
+              this.panFallback(mid.x - this.prevPinchMid.x, mid.y - this.prevPinchMid.y);
+              this.prevPinchDist = dist;
+              this.prevPinchMid = mid;
+            }
+          });
+
+          const endPtr = (e) => {
+            this.pointers.delete(e.pointerId);
+            if (this.pointers.size === 1) {
+              const rem = Array.from(this.pointers.values())[0];
+              this.prevSingle = { x: rem.x, y: rem.y };
+            }
+          };
+
+          el.addEventListener('pointerup', endPtr);
+          el.addEventListener('pointercancel', endPtr);
+          el.addEventListener('pointerleave', endPtr);
+
+          el.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            this.scale *= e.deltaY < 0 ? 0.92 : 1.08;
+          }, { passive: false });
+        }
+
+        update() {
+          if (this.useNativeOrbit && this.orbit) {
+            this.orbit.target.copy(this.target);
+            this.orbit.update();
+            this.target.copy(this.orbit.target);
+            return;
+          }
+          const offset = new THREE.Vector3().subVectors(this.camera.position, this.target);
+          this.spherical.setFromVector3(offset);
+          this.spherical.theta += this.sphericalDelta.theta * this.dampingFactor * 2.5;
+          this.spherical.phi += this.sphericalDelta.phi * this.dampingFactor * 2.5;
+          this.spherical.phi = Math.max(this.minPolarAngle, Math.min(this.maxPolarAngle, this.spherical.phi));
+          this.spherical.makeSafe();
+
+          this.spherical.radius *= this.scale;
+          this.spherical.radius = Math.max(this.minDistance, Math.min(this.maxDistance, this.spherical.radius));
+
+          this.target.addScaledVector(this.panOffset, 0.55);
+          this.target.x = Math.max(-10, Math.min(10, this.target.x));
+          this.target.y = Math.max(0.2, Math.min(11, this.target.y));
+          this.target.z = Math.max(-10, Math.min(10, this.target.z));
+
+          offset.setFromSpherical(this.spherical);
+          this.camera.position.copy(this.target).add(offset);
+          this.camera.lookAt(this.target);
+
+          this.sphericalDelta.theta *= 1 - this.dampingFactor * 2.2;
+          this.sphericalDelta.phi *= 1 - this.dampingFactor * 2.2;
+          this.panOffset.multiplyScalar(0.45);
+          this.scale = 1 + (this.scale - 1) * 0.35;
+        }
+      }
+
+      // =========================================================================
+      // 2. СИНТЕЗИРОВАННЫЕ ЗВУКИ
+      // =========================================================================
+      class SoundEffects {
+        constructor() {
+          this.enabled = true;
+          this.ctx = null;
+        }
+
+        ensureContext() {
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+          } catch (_e) {}
+        }
+
+        playPlace(isComplete = false) {
+          if (!this.enabled) return;
+          try {
+            this.ensureContext();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const freqs = isComplete ? [392.0, 493.88, 587.33, 783.99] : [350.0, 466.16];
+            freqs.forEach((f, idx) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(f, now + idx * 0.055);
+              gain.gain.setValueAtTime(0.001, now + idx * 0.055);
+              gain.gain.exponentialRampToValueAtTime(0.055, now + idx * 0.055 + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.055 + (isComplete ? 0.42 : 0.22));
+              osc.connect(gain);
+              gain.connect(this.ctx.destination);
+              osc.start(now + idx * 0.055);
+              osc.stop(now + idx * 0.055 + (isComplete ? 0.45 : 0.24));
+            });
+          } catch (_e) {}
+        }
+
+        playTap() {
+          if (!this.enabled) return;
+          try {
+            this.ensureContext();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(510, now);
+            gain.gain.setValueAtTime(0.022, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.065);
+          } catch (_e) {}
+        }
+
+        playError() {
+          if (!this.enabled) return;
+          try {
+            this.ensureContext();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(200, now);
+            osc.frequency.exponentialRampToValueAtTime(145, now + 0.14);
+            gain.gain.setValueAtTime(0.032, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.16);
+          } catch (_e) {}
+        }
+      }
+
+      const sound = new SoundEffects();
+
+      // =========================================================================
+      // 3. ПРОЦЕДУРНЫЕ ТЕКСТУРЫ КЛАДКИ И МАТЕРИАЛЫ
+      // =========================================================================
+      function createMediumMasonryTextures(baseHex, mortarHex, rows = 13, cols = 8, repX = 2.2, repY = 2.2) {
+        try {
+          const cCanvas = document.createElement('canvas');
+          cCanvas.width = 512;
+          cCanvas.height = 512;
+          const cctx = cCanvas.getContext('2d');
+
+          const bCanvas = document.createElement('canvas');
+          bCanvas.width = 512;
+          bCanvas.height = 512;
+          const bctx = bCanvas.getContext('2d');
+
+          const rCanvas = document.createElement('canvas');
+          rCanvas.width = 512;
+          rCanvas.height = 512;
+          const rctx = rCanvas.getContext('2d');
+
+          if (!cctx || !bctx || !rctx) return { map: null, bumpMap: null, roughnessMap: null };
+
+          cctx.fillStyle = baseHex;
+          cctx.fillRect(0, 0, 512, 512);
+          bctx.fillStyle = '#cfcfcf';
+          bctx.fillRect(0, 0, 512, 512);
+          rctx.fillStyle = '#c4c4c4';
+          rctx.fillRect(0, 0, 512, 512);
+
+          const rowH = 512 / rows;
+          const colW = 512 / cols;
+
+          for (let r = 0; r < rows; r++) {
+            const stagger = (r % 2) * (colW * 0.5);
+            for (let c = -1; c <= cols; c++) {
+              const x = c * colW + stagger;
+              const y = r * rowH;
+              const shift = (Math.random() - 0.5) * 14;
+
+              cctx.fillStyle = shift >= 0
+                ? `rgba(255, 246, 226, ${(shift / 255).toFixed(3)})`
+                : `rgba(78, 60, 40, ${(-shift / 255).toFixed(3)})`;
+              cctx.fillRect(x + 2, y + 2, colW - 4, rowH - 4);
+
+              const bVal = 202 + Math.floor((Math.random() - 0.5) * 14);
+              bctx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
+              bctx.fillRect(x + 2, y + 2, colW - 4, rowH - 4);
+
+              const rVal = 190 + Math.floor((Math.random() - 0.5) * 14);
+              rctx.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+              rctx.fillRect(x + 2, y + 2, colW - 4, rowH - 4);
+            }
+
+            cctx.fillStyle = mortarHex;
+            cctx.fillRect(0, r * rowH, 512, 2.0);
+            bctx.fillStyle = '#404040';
+            bctx.fillRect(0, r * rowH, 512, 2.2);
+            rctx.fillStyle = '#eaeaea';
+            rctx.fillRect(0, r * rowH, 512, 2.2);
+
+            for (let c = 0; c <= cols; c++) {
+              const vx = (c * colW + stagger) % 512;
+              cctx.fillStyle = mortarHex;
+              cctx.fillRect(vx, r * rowH, 2.0, rowH);
+              bctx.fillStyle = '#404040';
+              bctx.fillRect(vx, r * rowH, 2.2, rowH);
+              rctx.fillStyle = '#eaeaea';
+              rctx.fillRect(vx, r * rowH, 2.2, rowH);
+            }
+          }
+
+          const map = new THREE.CanvasTexture(cCanvas);
+          map.wrapS = THREE.RepeatWrapping;
+          map.wrapT = THREE.RepeatWrapping;
+          map.repeat.set(repX, repY);
+          map.encoding = THREE.sRGBEncoding;
+
+          const bumpMap = new THREE.CanvasTexture(bCanvas);
+          bumpMap.wrapS = THREE.RepeatWrapping;
+          bumpMap.wrapT = THREE.RepeatWrapping;
+          bumpMap.repeat.set(repX, repY);
+
+          const roughnessMap = new THREE.CanvasTexture(rCanvas);
+          roughnessMap.wrapS = THREE.RepeatWrapping;
+          roughnessMap.wrapT = THREE.RepeatWrapping;
+          roughnessMap.repeat.set(repX, repY);
+
+          return { map, bumpMap, roughnessMap };
+        } catch (_e) {
+          return { map: null, bumpMap: null, roughnessMap: null };
+        }
+      }
+
+      function createMutedTerracottaTextures() {
+        try {
+          const c = document.createElement('canvas');
+          c.width = 512;
+          c.height = 512;
+          const ctx = c.getContext('2d');
+
+          const b = document.createElement('canvas');
+          b.width = 512;
+          b.height = 512;
+          const bctx = b.getContext('2d');
+
+          if (!ctx || !bctx) return { map: null, bumpMap: null };
+
+          ctx.fillStyle = '#9f6551';
+          ctx.fillRect(0, 0, 512, 512);
+          bctx.fillStyle = '#b8b8b8';
+          bctx.fillRect(0, 0, 512, 512);
+
+          for (let x = 0; x < 512; x += 22) {
+            ctx.fillStyle = '#754738';
+            ctx.fillRect(x, 0, 4, 512);
+            ctx.fillStyle = '#b37964';
+            ctx.fillRect(x + 4, 0, 5, 512);
+
+            bctx.fillStyle = '#484848';
+            bctx.fillRect(x, 0, 4, 512);
+            bctx.fillStyle = '#e2e2e2';
+            bctx.fillRect(x + 4, 0, 5, 512);
+          }
+
+          for (let y = 0; y < 512; y += 44) {
+            ctx.fillStyle = 'rgba(54, 32, 24, 0.24)';
+            ctx.fillRect(0, y, 512, 2.0);
+            bctx.fillStyle = '#4a4a4a';
+            bctx.fillRect(0, y, 512, 2.0);
+          }
+
+          const map = new THREE.CanvasTexture(c);
+          map.wrapS = THREE.RepeatWrapping;
+          map.wrapT = THREE.RepeatWrapping;
+          map.repeat.set(2.4, 2.4);
+          map.encoding = THREE.sRGBEncoding;
+
+          const bumpMap = new THREE.CanvasTexture(b);
+          bumpMap.wrapS = THREE.RepeatWrapping;
+          bumpMap.wrapT = THREE.RepeatWrapping;
+          bumpMap.repeat.set(2.4, 2.4);
+
+          return { map, bumpMap };
+        } catch (_e) {
+          return { map: null, bumpMap: null };
+        }
+      }
+
+      function createRibbedStoneRoofTextures() {
+        try {
+          const c = document.createElement('canvas');
+          c.width = 512;
+          c.height = 512;
+          const ctx = c.getContext('2d');
+
+          const b = document.createElement('canvas');
+          b.width = 512;
+          b.height = 512;
+          const bctx = b.getContext('2d');
+
+          if (!ctx || !bctx) return { map: null, bumpMap: null };
+
+          ctx.fillStyle = '#dcd0ba';
+          ctx.fillRect(0, 0, 512, 512);
+          bctx.fillStyle = '#bcbcbc';
+          bctx.fillRect(0, 0, 512, 512);
+
+          for (let x = 0; x < 512; x += 26) {
+            ctx.fillStyle = '#b9ab92';
+            ctx.fillRect(x, 0, 4, 512);
+            ctx.fillStyle = '#ebe1ce';
+            ctx.fillRect(x + 4, 0, 5, 512);
+
+            bctx.fillStyle = '#4c4c4c';
+            bctx.fillRect(x, 0, 4, 512);
+            bctx.fillStyle = '#e5e5e5';
+            bctx.fillRect(x + 4, 0, 5, 512);
+          }
+
+          const map = new THREE.CanvasTexture(c);
+          map.wrapS = THREE.RepeatWrapping;
+          map.wrapT = THREE.RepeatWrapping;
+          map.repeat.set(2.2, 2.2);
+          map.encoding = THREE.sRGBEncoding;
+
+          const bumpMap = new THREE.CanvasTexture(b);
+          bumpMap.wrapS = THREE.RepeatWrapping;
+          bumpMap.wrapT = THREE.RepeatWrapping;
+          bumpMap.repeat.set(2.2, 2.2);
+
+          return { map, bumpMap };
+        } catch (_e) {
+          return { map: null, bumpMap: null };
+        }
+      }
+
+      function createClockFaceTexture() {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = 256;
+          canvas.height = 256;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return null;
+
+          ctx.fillStyle = '#e8decb';
+          ctx.beginPath();
+          ctx.arc(128, 128, 122, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#3c3227';
+          ctx.lineWidth = 8;
+          ctx.stroke();
+
+          for (let i = 0; i < 12; i++) {
+            const a = (i * Math.PI) / 6;
+            ctx.save();
+            ctx.translate(128, 128);
+            ctx.rotate(a);
+            ctx.fillStyle = '#2d261e';
+            ctx.fillRect(-3, -104, 6, 18);
+            ctx.restore();
+          }
+
+          ctx.strokeStyle = '#231d16';
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 6.5;
+          ctx.beginPath();
+          ctx.moveTo(128, 128);
+          ctx.lineTo(128, 56);
+          ctx.stroke();
+
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.moveTo(128, 128);
+          ctx.lineTo(176, 146);
+          ctx.stroke();
+
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.encoding = THREE.sRGBEncoding;
+          return tex;
+        } catch (_e) {
+          return null;
+        }
+      }
+
+      const STONE_BASE = createMediumMasonryTextures('#dcc9aa', 'rgba(74, 59, 42, 0.44)', 13, 8, 2.2, 2.2);
+      const STONE_WARM = createMediumMasonryTextures('#e7d8bc', 'rgba(78, 62, 44, 0.42)', 13, 8, 2.2, 2.2);
+      const STONE_TRIM = createMediumMasonryTextures('#d0bc9b', 'rgba(68, 54, 39, 0.46)', 13, 8, 2.2, 2.2);
+      const TERRACOTTA = createMutedTerracottaTextures();
+      const RIBBED_ROOF = createRibbedStoneRoofTextures();
+      const PAVING = createMediumMasonryTextures('#d4c5ab', 'rgba(72, 59, 44, 0.4)', 12, 12, 2.2, 2.2);
+      const CLOCK_TEX = createClockFaceTexture();
+
+      const MAT = {
+        stone: new THREE.MeshStandardMaterial({
+          color: 0xdcc9aa,
+          map: STONE_BASE.map,
+          bumpMap: STONE_BASE.bumpMap,
+          bumpScale: 0.022,
+          roughnessMap: STONE_BASE.roughnessMap,
+          roughness: 0.84,
+          metalness: 0.03
+        }),
+        stoneWarm: new THREE.MeshStandardMaterial({
+          color: 0xe7d8bc,
+          map: STONE_WARM.map,
+          bumpMap: STONE_WARM.bumpMap,
+          bumpScale: 0.022,
+          roughnessMap: STONE_WARM.roughnessMap,
+          roughness: 0.82,
+          metalness: 0.03
+        }),
+        stoneTrim: new THREE.MeshStandardMaterial({
+          color: 0xd0bc9b,
+          map: STONE_TRIM.map,
+          bumpMap: STONE_TRIM.bumpMap,
+          bumpScale: 0.024,
+          roughnessMap: STONE_TRIM.roughnessMap,
+          roughness: 0.85,
+          metalness: 0.04
+        }),
+        terracotta: new THREE.MeshStandardMaterial({
+          color: 0x9f6551,
+          map: TERRACOTTA.map,
+          bumpMap: TERRACOTTA.bumpMap,
+          bumpScale: 0.024,
+          roughness: 0.82,
+          metalness: 0.03
+        }),
+        stoneRoof: new THREE.MeshStandardMaterial({
+          color: 0xdcd0ba,
+          map: RIBBED_ROOF.map,
+          bumpMap: RIBBED_ROOF.bumpMap,
+          bumpScale: 0.024,
+          roughness: 0.82,
+          metalness: 0.03
+        }),
+        paving: new THREE.MeshStandardMaterial({
+          color: 0xd4c5ab,
+          map: PAVING.map,
+          bumpMap: PAVING.bumpMap,
+          bumpScale: 0.02,
+          roughness: 0.85,
+          metalness: 0.03
+        }),
+        windowGlass: new THREE.MeshPhysicalMaterial({
+          color: 0x1b2c44,
+          transparent: true,
+          opacity: 0.34,
+          roughness: 0.14,
+          metalness: 0.08,
+          reflectivity: 0.55,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        }),
+        windowDarkFrame: new THREE.MeshStandardMaterial({
+          color: 0x3b3027,
+          roughness: 0.55,
+          metalness: 0.25
+        }),
+        darkPortal: new THREE.MeshStandardMaterial({
+          color: 0x291810,
+          roughness: 0.78,
+          metalness: 0.05
+        }),
+        oakWood: new THREE.MeshStandardMaterial({
+          color: 0x563720,
+          roughness: 0.72,
+          metalness: 0.06
+        }),
+        iron: new THREE.MeshStandardMaterial({
+          color: 0x262d38,
+          roughness: 0.52,
+          metalness: 0.65
+        }),
+        bronze: new THREE.MeshStandardMaterial({
+          color: 0x624d34,
+          roughness: 0.44,
+          metalness: 0.72
+        }),
+        gold: new THREE.MeshStandardMaterial({
+          color: 0xe3b34b,
+          roughness: 0.32,
+          metalness: 0.85
+        }),
+        cord: new THREE.MeshStandardMaterial({
+          color: 0x9e3434,
+          roughness: 0.65
+        }),
+        clockFace: new THREE.MeshStandardMaterial({
+          color: 0xe8decb,
+          map: CLOCK_TEX,
+          roughness: 0.58
+        })
+      };
+
+      // =========================================================================
+      // 4. СЦЕНА, КАМЕРА, СВЕТ И ПОДИУМ (0 / 38 НА СТАРТЕ)
+      // =========================================================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+
+      const EXTERIOR_CAM_POS = new THREE.Vector3(7.6, 10.2, 15.2);
+      const EXTERIOR_TARGET = new THREE.Vector3(0.0, 2.45, -0.35);
+
+      const INTERIOR_CAM_POS = new THREE.Vector3(0.0, 2.15, 1.35);
+      const INTERIOR_TARGET = new THREE.Vector3(0.0, 2.3, -4.35);
+
+      const camera = new THREE.PerspectiveCamera(46, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.1, 180);
+      camera.position.copy(EXTERIOR_CAM_POS);
+
+      let renderer = null;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          alpha: true,
+          powerPreference: 'high-performance'
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 0.98;
+        container.appendChild(renderer.domElement);
+      } catch (_e) {
+        renderer = null;
+      }
+
+      const cameraRig = renderer ? new CameraRig(camera, renderer.domElement) : null;
+      if (cameraRig) {
+        cameraRig.target.copy(EXTERIOR_TARGET);
+        cameraRig.syncFromCamera();
+      }
+
+      const ambientLight = new THREE.AmbientLight(0xfff5e4, 0.28);
+      scene.add(ambientLight);
+
+      const hemiLight = new THREE.HemisphereLight(0xf1e5d2, 0x1b2c4c, 0.6);
+      hemiLight.position.set(0, 28, 0);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xffe6c2, 1.24);
+      sunLight.position.set(12, 24, 16);
+      sunLight.castShadow = Boolean(renderer);
+      if (renderer) {
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 2;
+        sunLight.shadow.camera.far = 65;
+        const ext = 16;
+        sunLight.shadow.camera.left = -ext;
+        sunLight.shadow.camera.right = ext;
+        sunLight.shadow.camera.top = ext;
+        sunLight.shadow.camera.bottom = -ext;
+        sunLight.shadow.bias = -0.0005;
+      }
+      scene.add(sunLight);
+
+      const fillLight = new THREE.DirectionalLight(0x7495c8, 0.44);
+      fillLight.position.set(-15, 13, -12);
+      scene.add(fillLight);
+
+      const interiorLight1 = new THREE.PointLight(0xffd896, 0.95, 16);
+      interiorLight1.position.set(0, 3.4, -0.6);
+      scene.add(interiorLight1);
+
+      const interiorLight2 = new THREE.PointLight(0xffc872, 1.15, 16);
+      interiorLight2.position.set(0, 3.6, -4.2);
+      scene.add(interiorLight2);
+
+      const podiumGroup = new THREE.Group();
+      const podiumDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(12.6, 13.0, 0.42, 64),
+        new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.84, metalness: 0.04 })
+      );
+      podiumDisc.position.y = -0.21;
+      podiumDisc.receiveShadow = true;
+      podiumGroup.add(podiumDisc);
+      scene.add(podiumGroup);
+
+      const podiumHitSurface = new THREE.Mesh(
+        new THREE.CylinderGeometry(12.6, 12.6, 0.04, 64),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      podiumHitSurface.position.y = 0.01;
+      scene.add(podiumHitSurface);
+
+      // =========================================================================
+      // 5. ВСПОМОГАТЕЛЬНЫЕ АРХИТЕКТУРНЫЕ ФУНКЦИИ
+      // =========================================================================
+      function applyShadows(obj) {
+        obj.traverse((child) => {
+          if (child.isMesh) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+          }
+        });
+      }
+
+      function createCleanArchWindow(width, height, depth = 0.14) {
+        const g = new THREE.Group();
+        const radius = width * 0.45;
+        const bodyH = Math.max(0.14, height - radius);
+
+        const glassPane = new THREE.Mesh(
+          new THREE.BoxGeometry(radius * 2, bodyH, depth * 0.42),
+          MAT.windowGlass
+        );
+        glassPane.position.set(0, bodyH * 0.5, 0);
+        g.add(glassPane);
+
+        const glassArch = new THREE.Mesh(
+          new THREE.CylinderGeometry(radius, radius, depth * 0.42, 16, 1, false, 0, Math.PI),
+          MAT.windowGlass
+        );
+        glassArch.rotation.x = Math.PI / 2;
+        glassArch.rotation.z = -Math.PI / 2;
+        glassArch.position.set(0, bodyH, 0);
+        g.add(glassArch);
+
+        const darkArchFrame = new THREE.Mesh(
+          new THREE.TorusGeometry(radius + 0.012, 0.022, 6, 16, Math.PI),
+          MAT.windowDarkFrame
+        );
+        darkArchFrame.position.set(0, bodyH, 0);
+        g.add(darkArchFrame);
+
+        [-radius, radius].forEach((jx) => {
+          const jamb = new THREE.Mesh(
+            new THREE.BoxGeometry(0.022, bodyH, depth * 0.9),
+            MAT.windowDarkFrame
+          );
+          jamb.position.set(jx, bodyH * 0.5, 0);
+          g.add(jamb);
+        });
+
+        const verticalTracery = new THREE.Mesh(
+          new THREE.BoxGeometry(0.022, height - 0.02, depth * 0.95),
+          MAT.windowDarkFrame
+        );
+        verticalTracery.position.set(0, height * 0.5, 0);
+        g.add(verticalTracery);
+
+        const crossBar = new THREE.Mesh(
+          new THREE.BoxGeometry(radius * 1.9, 0.018, depth * 0.85),
+          MAT.windowDarkFrame
+        );
+        crossBar.position.set(0, bodyH * 0.62, 0);
+        g.add(crossBar);
+
+        return g;
+      }
+
+      function createRectFramedWindow(width, height, depth = 0.09) {
+        const g = new THREE.Group();
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), MAT.windowDarkFrame);
+        g.add(frame);
+
+        const pane = new THREE.Mesh(
+          new THREE.BoxGeometry(width - 0.06, height - 0.06, depth * 0.65),
+          MAT.windowGlass
+        );
+        pane.position.z = depth * 0.22;
+        g.add(pane);
+
+        const mullionV = new THREE.Mesh(
+          new THREE.BoxGeometry(0.02, height - 0.04, depth * 1.05),
+          MAT.windowDarkFrame
+        );
+        g.add(mullionV);
+
+        const mullionH = new THREE.Mesh(
+          new THREE.BoxGeometry(width - 0.04, 0.018, depth * 1.05),
+          MAT.windowDarkFrame
+        );
+        g.add(mullionH);
+
+        return g;
+      }
+
+      function createRoseOculusWindow(radius = 0.32, depth = 0.14) {
+        const g = new THREE.Group();
+        const disc = new THREE.Mesh(
+          new THREE.CylinderGeometry(radius, radius, depth * 0.45, 24),
+          MAT.windowGlass
+        );
+        disc.rotation.x = Math.PI / 2;
+        g.add(disc);
+
+        const rim = new THREE.Mesh(
+          new THREE.TorusGeometry(radius, 0.022, 8, 24),
+          MAT.windowDarkFrame
+        );
+        g.add(rim);
+
+        const cross1 = new THREE.Mesh(new THREE.BoxGeometry(radius * 1.9, 0.018, depth * 0.8), MAT.windowDarkFrame);
+        const cross2 = new THREE.Mesh(new THREE.BoxGeometry(0.018, radius * 1.9, depth * 0.8), MAT.windowDarkFrame);
+        g.add(cross1);
+        g.add(cross2);
+
+        return g;
+      }
+
+      function buildNavePiers(xPos) {
+        const g = new THREE.Group();
+        const zCoords = [1.55, 0.45, -0.65, -1.75, -2.85];
+
+        zCoords.forEach((z) => {
+          const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.28, 0.48), MAT.stoneTrim);
+          plinth.position.set(xPos, 0.42, z);
+          g.add(plinth);
+
+          const core = new THREE.Mesh(new THREE.BoxGeometry(0.36, 2.55, 0.36), MAT.stone);
+          core.position.set(xPos, 1.82, z);
+          g.add(core);
+
+          [[-0.18, 0], [0.18, 0], [0, -0.18], [0, 0.18]].forEach(([dx, dz]) => {
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.072, 2.55, 10), MAT.stoneWarm);
+            shaft.position.set(xPos + dx, 1.82, z + dz);
+            g.add(shaft);
+          });
+
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.46), MAT.stoneWarm);
+          cap.position.set(xPos, 3.16, z);
+          g.add(cap);
+        });
+
+        [1.0, -0.1, -1.2, -2.3].forEach((az) => {
+          const arch = new THREE.Mesh(
+            new THREE.TorusGeometry(0.55, 0.085, 8, 20, Math.PI),
+            MAT.stoneWarm
+          );
+          arch.rotation.y = Math.PI / 2;
+          arch.position.set(xPos, 2.52, az);
+          g.add(arch);
+        });
+
+        applyShadows(g);
+        return g;
+      }
+
+      function buildTriforiumGallery(xPos) {
+        const g = new THREE.Group();
+        const zCoords = [1.0, -0.1, -1.2, -2.3];
+
+        const solidWallCore = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.38, 4.96), MAT.stoneWarm);
+        solidWallCore.position.set(xPos, 3.92, -0.65);
+        g.add(solidWallCore);
+
+        const sillBeam = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 5.02), MAT.stoneTrim);
+        sillBeam.position.set(xPos, 3.24, -0.65);
+        g.add(sillBeam);
+
+        const topBeam = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.24, 5.04), MAT.stoneWarm);
+        topBeam.position.set(xPos, 4.62, -0.65);
+        g.add(topBeam);
+
+        const parapetCap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 5.02), MAT.stoneTrim);
+        parapetCap.position.set(xPos, 4.78, -0.65);
+        g.add(parapetCap);
+
+        [1.55, 0.45, -0.65, -1.75, -2.85].forEach((pz) => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.44, 1.24, 0.34), MAT.stone);
+          post.position.set(xPos, 3.94, pz);
+          g.add(post);
+        });
+
+        zCoords.forEach((wz) => {
+          const recessFrame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.88, 0.84), MAT.stoneTrim);
+          recessFrame.position.set(xPos, 3.92, wz);
+          g.add(recessFrame);
+
+          const midCol = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.056, 0.82, 8), MAT.stoneWarm);
+          midCol.position.set(xPos, 3.9, wz);
+          g.add(midCol);
+
+          [-0.18, 0.18].forEach((dz) => {
+            const w = createCleanArchWindow(0.26, 0.68, 0.16);
+            w.rotation.y = xPos > 0 ? Math.PI / 2 : -Math.PI / 2;
+            w.position.set(xPos, 3.56, wz + dz);
+            g.add(w);
+          });
+        });
+
+        applyShadows(g);
+        return g;
+      }
+
+      function buildSingleNaveOuterWall(isSouth) {
+        const g = new THREE.Group();
+        const x = isSouth ? 2.18 : -2.18;
+        const winZ = [1.0, -0.1, -1.2, -2.3];
+        const pierZ = [1.55, 0.45, -0.65, -1.75, -2.85];
+
+        // Сплошная наружная стена бокового нефа без дыр
+        const fullWallPanel = new THREE.Mesh(new THREE.BoxGeometry(0.36, 3.68, 4.98), MAT.stone);
+        fullWallPanel.position.set(x, 2.08, -0.65);
+        g.add(fullWallPanel);
+
+        pierZ.forEach((pz) => {
+          const pier = new THREE.Mesh(new THREE.BoxGeometry(0.38, 3.72, 0.56), MAT.stone);
+          pier.position.set(x, 2.12, pz);
+          g.add(pier);
+
+          const buttress = new THREE.Mesh(new THREE.BoxGeometry(0.46, 3.76, 0.28), MAT.stoneTrim);
+          buttress.position.set(isSouth ? x + 0.15 : x - 0.15, 2.14, pz);
+          g.add(buttress);
+        });
+
+        winZ.forEach((wz) => {
+          const win = createCleanArchWindow(0.42, 0.92, 0.22);
+          win.rotation.y = isSouth ? Math.PI / 2 : -Math.PI / 2;
+          win.position.set(x, 1.46, wz);
+          g.add(win);
+        });
+
+        // Сплошной переход и галерейный пояс между стеной нефа и трансептом/крылом
+        const upperGalleryWall = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.62, 5.02), MAT.stoneWarm);
+        upperGalleryWall.position.set(x, 4.18, -0.65);
+        g.add(upperGalleryWall);
+
+        // Сплошное каменное перекрытие/терраса над боковой галереей нефа (без щели сверху)
+        const aisleRoofSlab = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.24, 5.02), MAT.stoneWarm);
+        aisleRoofSlab.position.set(isSouth ? 1.63 : -1.63, 4.46, -0.65);
+        g.add(aisleRoofSlab);
+
+        const aisleRoofTopCap = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.12, 5.02), MAT.stoneRoof);
+        aisleRoofTopCap.position.set(isSouth ? 1.63 : -1.63, 4.62, -0.65);
+        g.add(aisleRoofTopCap);
+
+        // Связующий каменный переход на уровне галереи к поперечному объёму
+        const transitionBridge = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.44, 1.24), MAT.stoneWarm);
+        transitionBridge.position.set(isSouth ? 2.68 : -2.68, 4.38, -2.05);
+        g.add(transitionBridge);
+
+        const corniceBelt = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 5.02), MAT.stoneTrim);
+        corniceBelt.position.set(x, 3.92, -0.65);
+        g.add(corniceBelt);
+
+        const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.26, 5.04), MAT.stoneTrim);
+        parapet.position.set(x, 4.76, -0.65);
+        g.add(parapet);
+
+        return g;
+      }
+
+      function buildTranseptArm(isSouth) {
+        const g = new THREE.Group();
+        const dir = isSouth ? 1 : -1;
+        const portalX = dir * 3.84;
+
+        const innerCutWall = new THREE.Mesh(new THREE.BoxGeometry(2.58, 4.25, 0.36), MAT.stone);
+        innerCutWall.position.set(dir * 2.55, 2.35, -2.32);
+        g.add(innerCutWall);
+
+        const outerWall = new THREE.Mesh(new THREE.BoxGeometry(2.58, 4.25, 0.36), MAT.stone);
+        outerWall.position.set(dir * 2.55, 2.35, -4.78);
+        g.add(outerWall);
+
+        const sideJoinWall = new THREE.Mesh(new THREE.BoxGeometry(0.34, 4.25, 2.62), MAT.stone);
+        sideJoinWall.position.set(dir * 1.32, 2.35, -3.55);
+        g.add(sideJoinWall);
+
+        [-0.55, 0.55].forEach((dx) => {
+          const w = createCleanArchWindow(0.32, 0.7, 0.14);
+          w.rotation.y = Math.PI;
+          w.position.set(dir * 2.55 + dx, 2.45, -4.94);
+          g.add(w);
+        });
+
+        const endWall = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.15, 2.55), MAT.stoneWarm);
+        endWall.position.set(portalX, 2.35, -3.55);
+        g.add(endWall);
+
+        [-0.44, 0.44].forEach((dz) => {
+          const door = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.38, 0.58), MAT.darkPortal);
+          door.position.set(portalX + dir * 0.12, 1.05, -3.55 + dz);
+          g.add(door);
+
+          const tymp = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.29, 0.29, 0.14, 16, 1, false, 0, Math.PI),
+            MAT.stoneTrim
+          );
+          tymp.rotation.z = Math.PI / 2;
+          tymp.position.set(portalX + dir * 0.12, 1.74, -3.55 + dz);
+          g.add(tymp);
+
+          const win = createCleanArchWindow(0.36, 0.72, 0.16);
+          win.rotation.y = dir * Math.PI / 2;
+          win.position.set(portalX + dir * 0.12, 2.48, -3.55 + dz);
+          g.add(win);
+        });
+
+        const rose = createRoseOculusWindow(0.32, 0.16);
+        rose.rotation.y = dir * Math.PI / 2;
+        rose.position.set(portalX + dir * 0.15, 3.62, -3.55);
+        g.add(rose);
+
+        const balustrade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 2.62), MAT.stoneTrim);
+        balustrade.position.set(portalX + dir * 0.08, 4.58, -3.55);
+        g.add(balustrade);
+
+        [-0.86, 0, 0.86].forEach((dz) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 3.3, 10), MAT.stone);
+          col.position.set(portalX + dir * 0.16, 2.02, -3.55 + dz);
+          g.add(col);
+        });
+
+        applyShadows(g);
+        return g;
+      }
+
+      function buildObradoiroTowerLowerMid(isSouth) {
+        const g = new THREE.Group();
+        const x = isSouth ? 2.18 : -2.18;
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.36, 2.85, 1.46), MAT.stoneWarm);
+        base.position.set(x, 1.62, 2.52);
+        g.add(base);
+
+        [-0.46, -0.15, 0.15, 0.46].forEach((dx) => {
+          const pil = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.72, 0.12), MAT.stoneTrim);
+          pil.position.set(x + dx, 1.62, 3.23);
+          g.add(pil);
+        });
+
+        const lowerArch = createCleanArchWindow(0.44, 1.08, 0.14);
+        lowerArch.position.set(x, 1.04, 3.25);
+        g.add(lowerArch);
+
+        const ledge1 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16, 1.6), MAT.stoneTrim);
+        ledge1.position.set(x, 3.12, 2.52);
+        g.add(ledge1);
+
+        const mid = new THREE.Mesh(new THREE.BoxGeometry(1.16, 2.24, 1.24), MAT.stoneWarm);
+        mid.position.set(x, 4.3, 2.52);
+        g.add(mid);
+
+        const midArch = createCleanArchWindow(0.4, 0.96, 0.14);
+        midArch.position.set(x, 3.82, 3.12);
+        g.add(midArch);
+
+        const ledge2 = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.16, 1.44), MAT.stoneTrim);
+        ledge2.position.set(x, 5.48, 2.52);
+        g.add(ledge2);
+
+        [[-0.58, -0.6], [0.58, -0.6], [-0.58, 0.6], [0.58, 0.6]].forEach(([dx, dz]) => {
+          const pin = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.44, 6), MAT.stoneWarm);
+          pin.position.set(x + dx, 5.78, 2.52 + dz);
+          g.add(pin);
+        });
+
+        applyShadows(g);
+        return g;
+      }
+
+      function buildObradoiroTowerUpperSpire(isSouth) {
+        const g = new THREE.Group();
+        const x = isSouth ? 2.18 : -2.18;
+        const z = 2.52;
+
+        // Открытый звонничный ярус с колоннами, арками и видимыми колоколами
+        const belfryBase = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.22, 1.1), MAT.stoneTrim);
+        belfryBase.position.set(x, 5.64, z);
+        g.add(belfryBase);
+
+        [[-0.4, -0.42], [0.4, -0.42], [-0.4, 0.42], [0.4, 0.42]].forEach(([dx, dz]) => {
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.72, 0.16), MAT.stoneWarm);
+          pillar.position.set(x + dx, 6.58, z + dz);
+          g.add(pillar);
+        });
+
+        const bell1 = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 14), MAT.bronze);
+        bell1.position.set(x - 0.14, 6.55, z + 0.06);
+        g.add(bell1);
+
+        const bell2 = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 14), MAT.bronze);
+        bell2.position.set(x + 0.14, 6.55, z - 0.06);
+        g.add(bell2);
+
+        const frontArch = new THREE.Mesh(
+          new THREE.TorusGeometry(0.32, 0.052, 8, 18, Math.PI),
+          MAT.stoneTrim
+        );
+        frontArch.position.set(x, 6.92, z + 0.42);
+        g.add(frontArch);
+
+        const sideArch = new THREE.Mesh(
+          new THREE.TorusGeometry(0.32, 0.052, 8, 18, Math.PI),
+          MAT.stoneTrim
+        );
+        sideArch.rotation.y = Math.PI / 2;
+        sideArch.position.set(x + (isSouth ? 0.4 : -0.4), 6.92, z);
+        g.add(sideArch);
+
+        const cornice = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.18, 1.28), MAT.stoneTrim);
+        cornice.position.set(x, 7.52, z);
+        g.add(cornice);
+
+        [[-0.52, -0.54], [0.52, -0.54], [-0.52, 0.54], [0.52, 0.54]].forEach(([dx, dz]) => {
+          const pin = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.42, 6), MAT.stoneWarm);
+          pin.position.set(x + dx, 7.8, z + dz);
+          g.add(pin);
+        });
+
+        // Несущий барабан, на который плотно опирается купол башни
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.96, 16), MAT.stoneWarm);
+        drum.position.set(x, 8.06, z);
+        g.add(drum);
+
+        const domeBaseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 0.12, 16), MAT.stoneTrim);
+        domeBaseRing.position.set(x, 8.54, z);
+        g.add(domeBaseRing);
+
+        const domeCap = new THREE.Mesh(
+          new THREE.SphereGeometry(0.46, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+          MAT.stoneWarm
+        );
+        domeCap.position.set(x, 8.56, z);
+        g.add(domeCap);
+
+        const lanternDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.56, 12), MAT.stoneTrim);
+        lanternDrum.position.set(x, 9.14, z);
+        g.add(lanternDrum);
+
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.96, 12), MAT.stoneWarm);
+        spire.position.set(x, 9.88, z);
+        g.add(spire);
+
+        const goldCap = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.38, 12), MAT.gold);
+        goldCap.position.set(x, 10.5, z);
+        g.add(goldCap);
+
+        applyShadows(g);
+        return g;
+      }
+
+      // =========================================================================
+      // 6. 38 ДЕТАЛЕЙ СТРОГО ОТ ВНУТРЯНКИ (1–16) К НАРУЖНОСТИ (17–38)
+      // =========================================================================
+      let swingingCenserPivot = null;
+
+      const PARTS_DATA = [
+        {
+          id: 'steppedPlinthFoundation',
+          category: 'Внутри — пол и основание',
+          name: 'Цоколь и основание собора',
+          targetX: 0,
+          targetY: 0.2,
+          targetZ: -1.6,
+          hitRadius: 4.5,
+          build: () => {
+            const g = new THREE.Group();
+            const navePlinth = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.28, 8.6), MAT.stoneTrim);
+            navePlinth.position.set(0, 0.14, -1.3);
+            g.add(navePlinth);
+
+            const transeptPlinth = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.28, 3.0), MAT.stoneTrim);
+            transeptPlinth.position.set(0, 0.14, -3.55);
+            g.add(transeptPlinth);
+
+            const apsePlinth = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.65, 0.28, 24), MAT.stoneTrim);
+            apsePlinth.position.set(0, 0.14, -5.2);
+            g.add(apsePlinth);
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'cathedralStoneFloor',
+          category: 'Внутри — пол и основание',
+          name: 'Каменный пол нефа, трансепта и пресбитерия',
+          targetX: 0,
+          targetY: 0.35,
+          targetZ: -1.8,
+          hitRadius: 4.4,
+          build: () => {
+            const g = new THREE.Group();
+            const floor = new THREE.Mesh(new THREE.BoxGeometry(4.55, 0.08, 7.9), MAT.paving);
+            floor.position.set(0, 0.3, -1.2);
+            g.add(floor);
+
+            const crossFloor = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.08, 2.5), MAT.paving);
+            crossFloor.position.set(0, 0.3, -3.55);
+            g.add(crossFloor);
+
+            const ambFloor = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.15, 0.08, 24), MAT.paving);
+            ambFloor.position.set(0, 0.3, -4.9);
+            g.add(ambFloor);
+
+            const presbytery = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 2.2), MAT.stoneWarm);
+            presbytery.position.set(0, 0.38, -4.65);
+            g.add(presbytery);
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'southNavePiers',
+          category: 'Внутри — столбы и арки',
+          name: 'Южный ряд столбов и колонн нефа',
+          targetX: 1.08,
+          targetY: 1.8,
+          targetZ: -0.65,
+          hitRadius: 3.5,
+          build: () => buildNavePiers(1.08)
+        },
+        {
+          id: 'northNavePiers',
+          category: 'Внутри — столбы и арки',
+          name: 'Северный ряд столбов и колонн нефа',
+          targetX: -1.08,
+          targetY: 1.8,
+          targetZ: -0.65,
+          hitRadius: 3.5,
+          build: () => buildNavePiers(-1.08)
+        },
+        {
+          id: 'crossingPiersArches',
+          category: 'Внутри — столбы и арки',
+          name: 'Подпружные арки и устои средокрестия',
+          targetX: 0,
+          targetY: 3.0,
+          targetZ: -3.55,
+          hitRadius: 3.5,
+          build: () => {
+            const g = new THREE.Group();
+            [[-1.12, -2.42], [1.12, -2.42], [-1.12, -4.68], [1.12, -4.68]].forEach(([px, pz]) => {
+              const pier = new THREE.Mesh(new THREE.BoxGeometry(0.54, 4.65, 0.54), MAT.stoneWarm);
+              pier.position.set(px, 2.6, pz);
+              g.add(pier);
+            });
+
+            [-2.42, -4.68].forEach((az) => {
+              const arch = new THREE.Mesh(
+                new THREE.TorusGeometry(1.12, 0.16, 10, 24, Math.PI),
+                MAT.stoneWarm
+              );
+              arch.position.set(0, 4.75, az);
+              g.add(arch);
+            });
+
+            [-1.12, 1.12].forEach((ax) => {
+              const arch = new THREE.Mesh(
+                new THREE.TorusGeometry(1.12, 0.16, 10, 24, Math.PI),
+                MAT.stoneWarm
+              );
+              arch.rotation.y = Math.PI / 2;
+              arch.position.set(ax, 4.75, -3.55);
+              g.add(arch);
+            });
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'southTriforium',
+          category: 'Внутри — трифорий и своды',
+          name: 'Южная галерея трифория',
+          targetX: 1.08,
+          targetY: 3.9,
+          targetZ: -0.65,
+          hitRadius: 3.5,
+          build: () => buildTriforiumGallery(1.08)
+        },
+        {
+          id: 'northTriforium',
+          category: 'Внутри — трифорий и своды',
+          name: 'Северная галерея трифория',
+          targetX: -1.08,
+          targetY: 3.9,
+          targetZ: -0.65,
+          hitRadius: 3.5,
+          build: () => buildTriforiumGallery(-1.08)
+        },
+        {
+          id: 'westNaveBarrelVault',
+          category: 'Внутри — трифорий и своды',
+          name: 'Свод западного пролёта нефа',
+          targetX: 0,
+          targetY: 4.8,
+          targetZ: 0.55,
+          hitRadius: 3.6,
+          build: () => {
+            const g = new THREE.Group();
+            const vault = new THREE.Mesh(
+              new THREE.CylinderGeometry(1.14, 1.14, 2.48, 24, 1, false, 0, Math.PI),
+              MAT.stoneWarm
+            );
+            vault.rotation.z = Math.PI / 2;
+            vault.rotation.y = Math.PI / 2;
+            vault.position.set(0, 4.52, 0.59);
+            g.add(vault);
+
+            [1.55, 0.45].forEach((rz) => {
+              const rib = new THREE.Mesh(
+                new THREE.TorusGeometry(1.11, 0.08, 8, 24, Math.PI),
+                MAT.stoneTrim
+              );
+              rib.position.set(0, 4.52, rz);
+              g.add(rib);
+            });
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'eastNaveBarrelVault',
+          category: 'Внутри — трифорий и своды',
+          name: 'Свод восточного пролёта нефа',
+          targetX: 0,
+          targetY: 4.8,
+          targetZ: -1.85,
+          hitRadius: 3.6,
+          build: () => {
+            const g = new THREE.Group();
+            const vault = new THREE.Mesh(
+              new THREE.CylinderGeometry(1.14, 1.14, 2.48, 24, 1, false, 0, Math.PI),
+              MAT.stoneWarm
+            );
+            vault.rotation.z = Math.PI / 2;
+            vault.rotation.y = Math.PI / 2;
+            vault.position.set(0, 4.52, -1.89);
+            g.add(vault);
+
+            [-0.65, -1.75].forEach((rz) => {
+              const rib = new THREE.Mesh(
+                new THREE.TorusGeometry(1.11, 0.08, 8, 24, Math.PI),
+                MAT.stoneTrim
+              );
+              rib.position.set(0, 4.52, rz);
+              g.add(rib);
+            });
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'transeptBarrelVaults',
+          category: 'Внутри — трифорий и своды',
+          name: 'Своды рукавов трансепта',
+          targetX: 0,
+          targetY: 4.4,
+          targetZ: -3.55,
+          hitRadius: 3.6,
+          build: () => {
+            const g = new THREE.Group();
+            [-2.48, 2.48].forEach((tx) => {
+              const tv = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.06, 1.06, 2.45, 20, 1, false, 0, Math.PI),
+                MAT.stoneWarm
+              );
+              tv.rotation.z = Math.PI / 2;
+              tv.position.set(tx, 4.15, -3.55);
+              g.add(tv);
+            });
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'presbyteryVault',
+          category: 'Внутри — трифорий и своды',
+          name: 'Конха апсиды и свод пресвитерия',
+          targetX: 0,
+          targetY: 4.1,
+          targetZ: -4.85,
+          hitRadius: 3.5,
+          build: () => {
+            const g = new THREE.Group();
+            const dome = new THREE.Mesh(
+              new THREE.SphereGeometry(1.55, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
+              MAT.stoneWarm
+            );
+            dome.position.set(0, 3.85, -4.85);
+            g.add(dome);
+
+            [-0.85, 0.85].forEach((px) => {
+              const pil = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.5, 0.32), MAT.stoneTrim);
+              pil.position.set(px, 2.05, -4.45);
+              g.add(pil);
+            });
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'highAltarAndCrypt',
+          category: 'Внутри — алтарь и святыни',
+          name: 'Крипта святого Иакова и главный алтарь',
+          targetX: 0,
+          targetY: 1.4,
+          targetZ: -4.85,
+          hitRadius: 3.5,
+          build: () => {
+            const g = new THREE.Group();
+            const altarTable = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.62, 0.72), MAT.stoneWarm);
+            altarTable.position.set(0, 0.78, -4.68);
+            g.add(altarTable);
+
+            const frontal = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.48, 0.06), MAT.gold);
+            frontal.position.set(0, 0.76, -4.31);
+            g.add(frontal);
+
+            const retablo = new THREE.Mesh(new THREE.BoxGeometry(1.78, 2.35, 0.24), MAT.gold);
+            retablo.position.set(0, 1.65, -5.22);
+            g.add(retablo);
+
+            const niche = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.92, 0.28), MAT.stoneTrim);
+            niche.position.set(0, 1.56, -5.18);
+            g.add(niche);
+
+            const statue = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.68, 12), MAT.gold);
+            statue.position.set(0, 1.48, -5.12);
+            g.add(statue);
+
+            const reliquary = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.36, 0.46), MAT.bronze);
+            reliquary.position.set(0, 0.6, -5.04);
+            g.add(reliquary);
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'baroqueBaldachin',
+          category: 'Внутри — алтарь и святыни',
+          name: 'Балдахин над главным алтарём',
+          targetX: 0,
+          targetY: 2.4,
+          targetZ: -4.68,
+          hitRadius: 3.5,
+          build: () => {
+            const g = new THREE.Group();
+            const az = -4.68;
+
+            [[-0.68, -0.45], [0.68, -0.45], [-0.68, 0.45], [0.68, 0.45]].forEach(([dx, dz]) => {
+              const col = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 2.25, 12), MAT.gold);
+              col.position.set(dx, 1.58, az + dz);
+              g.add(col);
+            });
+
+            const cornice = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.24, 1.18), MAT.gold);
+            cornice.position.set(0, 2.78, az);
+            g.add(cornice);
+
+            const canopy = new THREE.Mesh(new THREE.ConeGeometry(0.88, 0.85, 8), MAT.gold);
+            canopy.position.set(0, 3.32, az);
+            g.add(canopy);
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'botafumeiroCenser',
+          category: 'Внутри — алтарь и святыни',
+          name: 'Кадило Ботафумейро в средокрестии',
+          targetX: 0,
+          targetY: 3.1,
+          targetZ: -3.55,
+          hitRadius: 3.5,
+          build: () => {
+            const g = new THREE.Group();
+            const cz = -3.55;
+
+            const pulley = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 8, 16), MAT.iron);
+            pulley.position.set(0, 4.38, cz);
+            g.add(pulley);
+
+            const pivot = new THREE.Group();
+            pivot.position.set(0, 4.38, cz);
+
+            const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.65, 8), MAT.cord);
+            rope.position.set(0, -0.82, 0);
+            pivot.add(rope);
+
+            const censerBody = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 16), MAT.bronze);
+            censerBody.scale.set(0.85, 1.25, 0.85);
+            censerBody.position.set(0, -1.72, 0);
+            pivot.add(censerBody);
+
+            const censerRing = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.02, 8, 18), MAT.gold);
+            censerRing.rotation.x = Math.PI / 2;
+            censerRing.position.set(0, -1.72, 0);
+            pivot.add(censerRing);
+
+            g.add(pivot);
+            swingingCenserPivot = pivot;
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'canonicalChoirStalls',
+          category: 'Внутри — алтарь и святыни',
+          name: 'Канонические хоры и резные сиденья',
+          targetX: 0,
+          targetY: 0.8,
+          targetZ: -1.1,
+          hitRadius: 3.5,
+          build: () => {
+            const g = new THREE.Group();
+            [-0.78, 0.78].forEach((ox) => {
+              const stalls = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.76, 1.65), MAT.oakWood);
+              stalls.position.set(ox, 0.72, -1.1);
+              g.add(stalls);
+
+              const crest = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 1.68), MAT.gold);
+              crest.position.set(ox, 1.15, -1.1);
+              g.add(crest);
+            });
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'lateralNaveChapels',
+          category: 'Внутри — алтарь и святыни',
+          name: 'Боковые капеллы нефа',
+          targetX: 0,
+          targetY: 1.0,
+          targetZ: -1.35,
+          hitRadius: 3.5,
+          build: () => {
+            const g = new THREE.Group();
+            [-1.88, 1.88].forEach((sx) => {
+              const sign = sx > 0 ? 1 : -1;
+              [-0.2, -1.5, -2.5].forEach((z) => {
+                const altar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.66, 0.62), MAT.stoneTrim);
+                altar.position.set(sx, 0.67, z);
+                g.add(altar);
+
+                const grille = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.15, 0.72), MAT.iron);
+                grille.position.set(sx - sign * 0.32, 0.92, z);
+                g.add(grille);
+              });
+            });
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'naveOuterWallsButtresses',
+          category: 'Снаружи — стены и трансепт',
+          name: 'Наружные стены нефа с контрфорсами',
+          targetX: 0,
+          targetY: 2.1,
+          targetZ: -0.65,
+          hitRadius: 3.8,
+          build: () => {
+            const g = new THREE.Group();
+            g.add(buildSingleNaveOuterWall(true));
+            g.add(buildSingleNaveOuterWall(false));
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'southTranseptPlaterias',
+          category: 'Снаружи — стены и трансепт',
+          name: 'Южный трансепт — фасад Платериас',
+          targetX: 2.85,
+          targetY: 2.2,
+          targetZ: -3.55,
+          hitRadius: 3.4,
+          build: () => buildTranseptArm(true)
+        },
+        {
+          id: 'northTranseptAzabacheria',
+          category: 'Снаружи — стены и трансепт',
+          name: 'Северный трансепт — фасад Асабачерия',
+          targetX: -2.85,
+          targetY: 2.2,
+          targetZ: -3.55,
+          hitRadius: 3.4,
+          build: () => buildTranseptArm(false)
+        },
+        {
+          id: 'apseRadiatingChapelsCrown',
+          category: 'Снаружи — апсида, кровли и купол',
+          name: 'Венец капелл апсиды с контрфорсами и окнами',
+          targetX: 0,
+          targetY: 2.2,
+          targetZ: -5.4,
+          hitRadius: 3.5,
+          build: () => {
+            const g = new THREE.Group();
+            const apseCyl = new THREE.Mesh(
+              new THREE.CylinderGeometry(1.88, 1.92, 4.25, 24, 1, false, Math.PI * 0.5, Math.PI),
+              MAT.stone
+            );
+            apseCyl.position.set(0, 2.4, -4.85);
+            g.add(apseCyl);
+
+            const chapelAngles = [Math.PI * 1.24, Math.PI * 1.5, Math.PI * 1.76];
+            chapelAngles.forEach((a) => {
+              const cx = Math.cos(a) * 2.25;
+              const cz = -4.95 + Math.sin(a) * 2.25;
+
+              const chapelBody = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.78, 2.75, 7), MAT.stoneWarm);
+              chapelBody.position.set(cx, 1.65, cz);
+              g.add(chapelBody);
+
+              const win = createCleanArchWindow(0.25, 0.52, 0.12);
+              win.position.set(cx + Math.cos(a) * 0.74, 1.65, cz + Math.sin(a) * 0.74);
+              win.rotation.y = -a + Math.PI / 2;
+              g.add(win);
+
+              const buttress = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.68, 0.24), MAT.stoneTrim);
+              buttress.position.set(cx + Math.cos(a + 0.35) * 0.78, 1.62, cz + Math.sin(a + 0.35) * 0.78);
+              buttress.rotation.y = -a;
+              g.add(buttress);
+            });
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'ribbedStoneRoofs',
+          category: 'Снаружи — апсида, кровли и купол',
+          name: 'Ребристая кровля нефа и трансепта',
+          targetX: 0,
+          targetY: 4.9,
+          targetZ: -2.0,
+          hitRadius: 3.8,
+          build: () => {
+            const g = new THREE.Group();
+
+            const naveRoof = new THREE.Mesh(
+              new THREE.CylinderGeometry(1.3, 1.3, 2.45, 3),
+              MAT.stoneRoof
+            );
+            naveRoof.rotation.z = Math.PI / 2;
+            naveRoof.rotation.y = Math.PI / 2;
+            naveRoof.scale.set(0.56, 1, 1.04);
+            naveRoof.position.set(0, 5.16, 0.56);
+            g.add(naveRoof);
+
+            const leftTransRoof = new THREE.Mesh(
+              new THREE.CylinderGeometry(1.26, 1.26, 1.45, 3),
+              MAT.stoneRoof
+            );
+            leftTransRoof.rotation.z = Math.PI / 2;
+            leftTransRoof.scale.set(0.54, 1, 1.04);
+            leftTransRoof.position.set(-3.06, 4.86, -3.55);
+            g.add(leftTransRoof);
+
+            const rightTransRoof = new THREE.Mesh(
+              new THREE.CylinderGeometry(1.26, 1.26, 1.45, 3),
+              MAT.stoneRoof
+            );
+            rightTransRoof.rotation.z = Math.PI / 2;
+            rightTransRoof.scale.set(0.54, 1, 1.04);
+            rightTransRoof.position.set(3.06, 4.86, -3.55);
+            g.add(rightTransRoof);
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'apseTiledRoofs',
+          category: 'Снаружи — апсида, кровли и купол',
+          name: 'Терракотовая кровля апсиды и капелл',
+          targetX: 0,
+          targetY: 4.2,
+          targetZ: -5.4,
+          hitRadius: 3.5,
+          build: () => {
+            const g = new THREE.Group();
+
+            const apseRoof = new THREE.Mesh(
+              new THREE.ConeGeometry(2.02, 1.05, 24, 1, false, Math.PI * 0.5, Math.PI),
+              MAT.terracotta
+            );
+            apseRoof.position.set(0, 5.04, -4.85);
+            g.add(apseRoof);
+
+            const chapelAngles = [Math.PI * 1.24, Math.PI * 1.5, Math.PI * 1.76];
+            chapelAngles.forEach((a) => {
+              const cx = Math.cos(a) * 2.25;
+              const cz = -4.95 + Math.sin(a) * 2.25;
+              const chapelRoof = new THREE.Mesh(new THREE.ConeGeometry(0.82, 0.65, 7), MAT.terracotta);
+              chapelRoof.position.set(cx, 3.34, cz);
+              g.add(chapelRoof);
+            });
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'crossingCimborrioDome',
+          category: 'Снаружи — апсида, кровли и купол',
+          name: 'Восьмигранный барабан и купол средокрестия',
+          targetX: 0,
+          targetY: 6.4,
+          targetZ: -3.55,
+          hitRadius: 3.4,
+          build: () => {
+            const g = new THREE.Group();
+            const cz = -3.55;
+
+            const baseBox = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.86, 2.35), MAT.stoneWarm);
+            baseBox.position.set(0, 5.42, cz);
+            g.add(baseBox);
+
+            const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 1.02, 0.96, 8), MAT.stone);
+            drum.position.set(0, 6.28, cz);
+            g.add(drum);
+
+            for (let i = 0; i < 8; i++) {
+              const a = (i * Math.PI) / 4;
+              const wx = Math.cos(a) * 0.96;
+              const wz = cz + Math.sin(a) * 0.96;
+              const w = createCleanArchWindow(0.24, 0.44, 0.12);
+              w.position.set(wx, 6.08, wz);
+              w.rotation.y = -a + Math.PI / 2;
+              g.add(w);
+            }
+
+            const dome = new THREE.Mesh(
+              new THREE.SphereGeometry(0.96, 8, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+              MAT.stoneWarm
+            );
+            dome.scale.set(1, 1.18, 1);
+            dome.position.set(0, 6.72, cz);
+            g.add(dome);
+
+            const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.56, 8), MAT.stoneWarm);
+            lantern.position.set(0, 8.0, cz);
+            g.add(lantern);
+
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.42, 8), MAT.gold);
+            cap.position.set(0, 8.48, cz);
+            g.add(cap);
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'obradoiroLowerPortico',
+          category: 'Снаружи — фасад Обрадойро и башни',
+          name: 'Нижний ярус фасада Обрадойро',
+          targetX: 0,
+          targetY: 1.6,
+          targetZ: 2.15,
+          hitRadius: 3.5,
+          build: () => {
+            const g = new THREE.Group();
+            const z = 2.02;
+
+            const backing = new THREE.Mesh(new THREE.BoxGeometry(3.22, 2.75, 0.44), MAT.stoneWarm);
+            backing.position.set(0, 1.58, z);
+            g.add(backing);
+
+            [-0.26, 0.26].forEach((dx) => {
+              const door = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.32, 0.48), MAT.darkPortal);
+              door.position.set(dx, 0.92, z + 0.12);
+              g.add(door);
+            });
+
+            const tympanum = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.46, 0.46, 0.5, 20, 1, false, 0, Math.PI),
+              MAT.stoneTrim
+            );
+            tympanum.rotation.z = Math.PI / 2;
+            tympanum.rotation.y = Math.PI / 2;
+            tympanum.position.set(0, 1.62, z + 0.14);
+            g.add(tympanum);
+
+            [-1.08, 1.08].forEach((sx) => {
+              const sideDoor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.24, 0.46), MAT.darkPortal);
+              sideDoor.position.set(sx, 0.88, z + 0.08);
+              g.add(sideDoor);
+            });
+
+            [-1.42, -0.68, 0.68, 1.42].forEach((cx) => {
+              const col = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, 2.55, 12), MAT.stone);
+              col.position.set(cx, 1.52, z + 0.26);
+              g.add(col);
+            });
+
+            const cornice = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.22, 0.72), MAT.stoneTrim);
+            cornice.position.set(0, 2.98, z + 0.14);
+            g.add(cornice);
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'obradoiroCurvedStaircase',
+          category: 'Снаружи — фасад Обрадойро и башни',
+          name: 'Парадная двухмаршевая лестница Обрадойро',
+          targetX: 0,
+          targetY: 0.75,
+          targetZ: 3.9,
+          hitRadius: 3.6,
+          build: () => {
+            const g = new THREE.Group();
+
+            const upperTerrace = new THREE.Mesh(new THREE.BoxGeometry(4.45, 1.08, 1.18), MAT.stoneWarm);
+            upperTerrace.position.set(0, 0.54, 2.74);
+            g.add(upperTerrace);
+
+            const terraceBalustrade = new THREE.Mesh(new THREE.BoxGeometry(4.52, 0.24, 0.16), MAT.stoneTrim);
+            terraceBalustrade.position.set(0, 1.18, 3.28);
+            g.add(terraceBalustrade);
+
+            const cryptWall = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.98, 0.28), MAT.stoneTrim);
+            cryptWall.position.set(0, 0.49, 3.36);
+            g.add(cryptWall);
+
+            const cryptDoor = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.72, 0.32), MAT.darkPortal);
+            cryptDoor.position.set(0, 0.38, 3.38);
+            g.add(cryptDoor);
+
+            for (let s = 0; s < 5; s++) {
+              const stepW = 1.62 + s * 0.24;
+              const stepH = (5 - s) * 0.105;
+              const step = new THREE.Mesh(new THREE.BoxGeometry(stepW, stepH, 0.25), MAT.stoneWarm);
+              step.position.set(0, stepH * 0.5, 4.25 + s * 0.22);
+              g.add(step);
+            }
+
+            [-1, 1].forEach((dir) => {
+              const curvePts = [
+                new THREE.Vector3(dir * 1.48, 0.22, 4.35),
+                new THREE.Vector3(dir * 1.92, 0.44, 3.92),
+                new THREE.Vector3(dir * 1.66, 0.72, 3.45),
+                new THREE.Vector3(dir * 1.15, 0.98, 3.12)
+              ];
+              const curve = new THREE.CatmullRomCurve3(curvePts);
+
+              for (let i = 0; i < 9; i++) {
+                const t = i / 8;
+                const pt = curve.getPoint(t);
+                const stepBox = new THREE.Mesh(new THREE.BoxGeometry(0.56, Math.max(0.16, pt.y * 2), 0.36), MAT.stoneWarm);
+                stepBox.position.set(pt.x, pt.y * 0.5, pt.z);
+                stepBox.rotation.y = dir * (0.45 - t * 0.35);
+                g.add(stepBox);
+
+                const railPost = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.3, 0.1), MAT.stoneTrim);
+                railPost.position.set(pt.x + dir * 0.22, pt.y + 0.14, pt.z + 0.14);
+                g.add(railPost);
+              }
+
+              const railTube = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.055, 8, false), MAT.stoneTrim);
+              railTube.position.set(dir * 0.22, 0.32, 0.14);
+              g.add(railTube);
+            });
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'obradoiroBaroqueGable',
+          category: 'Снаружи — фасад Обрадойро и башни',
+          name: 'Центральный ярус фасада с нишей колокола',
+          targetX: 0,
+          targetY: 5.5,
+          targetZ: 2.15,
+          hitRadius: 3.5,
+          build: () => {
+            const g = new THREE.Group();
+            const z = 2.02;
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(3.04, 3.04, 0.36), MAT.stoneWarm);
+            body.position.set(0, 4.6, z + 0.08);
+            g.add(body);
+
+            const lowerWin = createCleanArchWindow(0.68, 1.12, 0.16);
+            lowerWin.position.set(0, 3.56, z + 0.24);
+            g.add(lowerWin);
+
+            const upperWin = createCleanArchWindow(0.68, 1.02, 0.16);
+            upperWin.position.set(0, 4.94, z + 0.24);
+            g.add(upperWin);
+
+            [-1.02, 1.02].forEach((sx) => {
+              const sideWin = createCleanArchWindow(0.46, 1.62, 0.16);
+              sideWin.position.set(sx, 3.86, z + 0.22);
+              g.add(sideWin);
+            });
+
+            const topCornice = new THREE.Mesh(new THREE.BoxGeometry(3.16, 0.2, 0.58), MAT.stoneTrim);
+            topCornice.position.set(0, 6.2, z + 0.22);
+            g.add(topCornice);
+
+            const atticWall = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.38, 0.34), MAT.stoneWarm);
+            atticWall.position.set(0, 6.98, z + 0.08);
+            g.add(atticWall);
+
+            const nicheBack = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.74, 0.18), MAT.darkPortal);
+            nicheBack.position.set(0, 6.96, z + 0.2);
+            g.add(nicheBack);
+
+            const nicheBell = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.36, 16), MAT.gold);
+            nicheBell.position.set(0, 6.84, z + 0.26);
+            g.add(nicheBell);
+
+            const crest = new THREE.Mesh(new THREE.ConeGeometry(0.84, 0.88, 4), MAT.stoneWarm);
+            crest.rotation.y = Math.PI / 4;
+            crest.position.set(0, 8.1, z + 0.08);
+            g.add(crest);
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'campanasTowerLowerMid',
+          category: 'Снаружи — фасад Обрадойро и башни',
+          name: 'Нижний и средний ярусы башни Кампанас',
+          targetX: 2.26,
+          targetY: 2.8,
+          targetZ: 2.52,
+          hitRadius: 3.4,
+          build: () => buildObradoiroTowerLowerMid(true)
+        },
+        {
+          id: 'campanasTowerUpperSpire',
+          category: 'Снаружи — фасад Обрадойро и башни',
+          name: 'Верхний ярус и шпиль башни Кампанас',
+          targetX: 2.26,
+          targetY: 7.6,
+          targetZ: 2.52,
+          hitRadius: 3.5,
+          build: () => buildObradoiroTowerUpperSpire(true)
+        },
+        {
+          id: 'carracaTowerLowerMid',
+          category: 'Снаружи — фасад Обрадойро и башни',
+          name: 'Нижний и средний ярусы башни Каррака',
+          targetX: -2.26,
+          targetY: 2.8,
+          targetZ: 2.52,
+          hitRadius: 3.4,
+          build: () => buildObradoiroTowerLowerMid(false)
+        },
+        {
+          id: 'carracaTowerUpperSpire',
+          category: 'Снаружи — фасад Обрадойро и башни',
+          name: 'Верхний ярус и шпиль башни Каррака',
+          targetX: -2.26,
+          targetY: 7.6,
+          targetZ: 2.52,
+          hitRadius: 3.5,
+          build: () => buildObradoiroTowerUpperSpire(false)
+        },
+        {
+          id: 'berenguelaClockTower',
+          category: 'Снаружи — башня Беренгела и крылья',
+          name: 'Часовая башня Беренгела с циферблатом и балюстрадой',
+          targetX: 1.95,
+          targetY: 4.5,
+          targetZ: -5.25,
+          hitRadius: 3.4,
+          build: () => {
+            const g = new THREE.Group();
+            const x = 1.95;
+            const z = -5.25;
+
+            const shaft = new THREE.Mesh(new THREE.BoxGeometry(1.56, 4.45, 1.56), MAT.stone);
+            shaft.position.set(x, 2.45, z);
+            g.add(shaft);
+
+            [[-0.68, -0.68], [0.68, -0.68], [-0.68, 0.68], [0.68, 0.68]].forEach(([dx, dz]) => {
+              const pil = new THREE.Mesh(new THREE.BoxGeometry(0.16, 4.4, 0.16), MAT.stoneWarm);
+              pil.position.set(x + dx, 2.45, z + dz);
+              g.add(pil);
+            });
+
+            const clockBlock = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.92, 1.58), MAT.stoneWarm);
+            clockBlock.position.set(x, 5.08, z);
+            g.add(clockBlock);
+
+            const cornice = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.22, 1.86), MAT.stoneTrim);
+            cornice.position.set(x, 5.62, z);
+            g.add(cornice);
+
+            [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(([dx, dz]) => {
+              const pin = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.44, 6), MAT.stoneWarm);
+              pin.position.set(x + dx, 5.95, z + dz);
+              g.add(pin);
+            });
+
+            [
+              { pos: [x, 5.12, z + 0.81], rot: [Math.PI / 2, 0, 0], rimY: 0 },
+              { pos: [x + 0.81, 5.12, z], rot: [0, 0, Math.PI / 2], rimY: Math.PI / 2 },
+              { pos: [x, 5.12, z - 0.81], rot: [Math.PI / 2, 0, 0], rimY: 0 }
+            ].forEach((cfg) => {
+              const rim = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.045, 8, 22), MAT.stoneTrim);
+              rim.position.set(...cfg.pos);
+              rim.rotation.y = cfg.rimY;
+              g.add(rim);
+
+              const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.06, 20), MAT.clockFace);
+              dial.rotation.set(...cfg.rot);
+              dial.position.set(...cfg.pos);
+              g.add(dial);
+            });
+
+            // Открытый звонничный ярус Беренгела с угловыми колоннами, видимыми колоколами и несущим барабаном
+            const belfryFloor = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.72, 0.16, 12), MAT.stoneTrim);
+            belfryFloor.position.set(x, 5.78, z);
+            g.add(belfryFloor);
+
+            for (let i = 0; i < 4; i++) {
+              const a = (i * Math.PI) / 2 + Math.PI / 4;
+              const col = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 1.38, 10), MAT.stoneWarm);
+              col.position.set(x + Math.cos(a) * 0.48, 6.52, z + Math.sin(a) * 0.48);
+              g.add(col);
+            }
+
+            const bigBell = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.38, 16), MAT.bronze);
+            bigBell.position.set(x, 6.46, z + 0.16);
+            g.add(bigBell);
+
+            const secBell = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 14), MAT.bronze);
+            secBell.position.set(x + 0.14, 6.52, z - 0.14);
+            g.add(secBell);
+
+            const neckDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.74, 12), MAT.stoneTrim);
+            neckDrum.position.set(x, 7.56, z);
+            g.add(neckDrum);
+
+            const ribbedDome = new THREE.Mesh(
+              new THREE.SphereGeometry(0.48, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+              MAT.stoneWarm
+            );
+            ribbedDome.scale.set(1, 1.35, 1);
+            ribbedDome.position.set(x, 7.88, z);
+            g.add(ribbedDome);
+
+            const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.55, 8), MAT.stone);
+            lantern.position.set(x, 8.78, z);
+            g.add(lantern);
+
+            const finial = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.36, 8), MAT.gold);
+            finial.position.set(x, 9.22, z);
+            g.add(finial);
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'gelmirezPalaceBody',
+          category: 'Снаружи — башня Беренгела и крылья',
+          name: 'Левое крыло — Дворец Хельмиреса',
+          targetX: -4.85,
+          targetY: 1.6,
+          targetZ: 0.4,
+          hitRadius: 3.6,
+          build: () => {
+            const g = new THREE.Group();
+
+            const wingBody = new THREE.Mesh(new THREE.BoxGeometry(3.25, 2.72, 3.65), MAT.stone);
+            wingBody.position.set(-4.85, 1.48, 0.45);
+            g.add(wingBody);
+
+            const cornice = new THREE.Mesh(new THREE.BoxGeometry(3.34, 0.16, 3.74), MAT.stoneTrim);
+            cornice.position.set(-4.85, 2.88, 0.45);
+            g.add(cornice);
+
+            const levelsY = [0.95, 2.05];
+            const colsX = [-3.65, -4.25, -4.85, -5.45, -6.05];
+            levelsY.forEach((wy) => {
+              colsX.forEach((wx) => {
+                const win = createRectFramedWindow(0.34, 0.52, 0.08);
+                win.position.set(wx, wy, 2.28);
+                g.add(win);
+              });
+            });
+
+            const rowsZ = [-0.65, 0.15, 0.95, 1.75];
+            levelsY.forEach((wy) => {
+              rowsZ.forEach((wz) => {
+                const win = createRectFramedWindow(0.34, 0.52, 0.08);
+                win.rotation.y = -Math.PI / 2;
+                win.position.set(-6.48, wy, wz);
+                g.add(win);
+              });
+            });
+
+            const backAnnex = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.48, 2.45), MAT.stoneWarm);
+            backAnnex.position.set(-4.65, 1.36, -2.15);
+            g.add(backAnnex);
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'gelmirezPalaceRoof',
+          category: 'Снаружи — башня Беренгела и крылья',
+          name: 'Терракотовая кровля Дворца Хельмиреса',
+          targetX: -4.95,
+          targetY: 3.1,
+          targetZ: -0.2,
+          hitRadius: 3.6,
+          build: () => {
+            const g = new THREE.Group();
+
+            const mainRoof = new THREE.Mesh(
+              new THREE.CylinderGeometry(1.75, 1.75, 3.7, 3),
+              MAT.terracotta
+            );
+            mainRoof.rotation.z = Math.PI / 2;
+            mainRoof.rotation.y = Math.PI / 2;
+            mainRoof.scale.set(0.38, 1, 1.08);
+            mainRoof.position.set(-4.85, 3.22, 0.45);
+            g.add(mainRoof);
+
+            const backRoof = new THREE.Mesh(
+              new THREE.CylinderGeometry(1.3, 1.3, 2.5, 3),
+              MAT.terracotta
+            );
+            backRoof.rotation.z = Math.PI / 2;
+            backRoof.rotation.y = Math.PI / 2;
+            backRoof.scale.set(0.38, 1, 1.06);
+            backRoof.position.set(-4.65, 2.86, -2.15);
+            g.add(backRoof);
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'cloisterBaseAndArcades',
+          category: 'Снаружи — клуатр и пристройки',
+          name: 'Открытый двор, арочные галереи клуатра и чаша',
+          targetX: 4.65,
+          targetY: 1.2,
+          targetZ: -0.55,
+          hitRadius: 3.8,
+          build: () => {
+            const g = new THREE.Group();
+
+            // Замощённый каменными плитами открытый двор клуатра
+            const courtFloor = new THREE.Mesh(new THREE.BoxGeometry(4.45, 0.24, 4.75), MAT.paving);
+            courtFloor.position.set(4.55, 0.12, -0.45);
+            g.add(courtFloor);
+
+            const xBays = [3.15, 3.85, 4.55, 5.25, 5.95];
+            const zBays = [-2.2, -1.5, -0.8, -0.1, 0.6, 1.3];
+
+            const innerXMin = 3.15;
+            const innerXMax = 5.95;
+            const innerZMin = -2.2;
+            const innerZMax = 1.3;
+
+            zBays.forEach((z) => {
+              [innerXMin, innerXMax].forEach((x) => {
+                const pier = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.78, 0.22), MAT.stoneWarm);
+                pier.position.set(x, 1.12, z);
+                g.add(pier);
+
+                const pinnacle = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.56, 6), MAT.stoneWarm);
+                pinnacle.position.set(x, 2.52, z);
+                g.add(pinnacle);
+              });
+            });
+
+            xBays.forEach((x) => {
+              [innerZMin, innerZMax].forEach((z) => {
+                const pier = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.78, 0.22), MAT.stoneWarm);
+                pier.position.set(x, 1.12, z);
+                g.add(pier);
+
+                const pinnacle = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.56, 6), MAT.stoneWarm);
+                pinnacle.position.set(x, 2.52, z);
+                g.add(pinnacle);
+              });
+            });
+
+            for (let i = 0; i < zBays.length - 1; i++) {
+              const az = (zBays[i] + zBays[i + 1]) * 0.5;
+              [innerXMin, innerXMax].forEach((x) => {
+                const arch = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 8, 18, Math.PI), MAT.stoneTrim);
+                arch.rotation.y = Math.PI / 2;
+                arch.position.set(x, 1.76, az);
+                g.add(arch);
+
+                const spandrel = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.7), MAT.stone);
+                spandrel.position.set(x, 2.02, az);
+                g.add(spandrel);
+              });
+            }
+
+            for (let i = 0; i < xBays.length - 1; i++) {
+              const ax = (xBays[i] + xBays[i + 1]) * 0.5;
+              [innerZMin, innerZMax].forEach((z) => {
+                const arch = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 8, 18, Math.PI), MAT.stoneTrim);
+                arch.position.set(ax, 1.76, z);
+                g.add(arch);
+
+                const spandrel = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.34, 0.22), MAT.stone);
+                spandrel.position.set(ax, 2.02, z);
+                g.add(spandrel);
+              });
+            }
+
+            [
+              { pos: [innerXMin, 2.24, -0.45], size: [0.16, 0.18, 3.68] },
+              { pos: [innerXMax, 2.24, -0.45], size: [0.16, 0.18, 3.68] },
+              { pos: [4.55, 2.24, innerZMin], size: [2.98, 0.18, 0.16] },
+              { pos: [4.55, 2.24, innerZMax], size: [2.98, 0.18, 0.16] }
+            ].forEach((b) => {
+              const crest = new THREE.Mesh(new THREE.BoxGeometry(...b.size), MAT.stoneTrim);
+              crest.position.set(...b.pos);
+              g.add(crest);
+            });
+
+            // Каменная чаша на квадратном ступенчатом постаменте внутри двора клуатра (не на улице)
+            const bowlX = 4.02;
+            const bowlZ = -1.32;
+
+            const outerSlab = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.08, 1.06), MAT.stoneTrim);
+            outerSlab.position.set(bowlX, 0.28, bowlZ);
+            g.add(outerSlab);
+
+            const innerPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.12, 0.74), MAT.stoneWarm);
+            innerPlinth.position.set(bowlX, 0.36, bowlZ);
+            g.add(innerPlinth);
+
+            const bowlStem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.18, 18), MAT.stoneTrim);
+            bowlStem.position.set(bowlX, 0.49, bowlZ);
+            g.add(bowlStem);
+
+            const bowlOuter = new THREE.Mesh(
+              new THREE.SphereGeometry(0.38, 22, 14, 0, Math.PI * 2, Math.PI * 0.48, Math.PI * 0.52),
+              MAT.stoneWarm
+            );
+            bowlOuter.position.set(bowlX, 0.82, bowlZ);
+            g.add(bowlOuter);
+
+            const bowlRim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 10, 24), MAT.stoneTrim);
+            bowlRim.rotation.x = Math.PI / 2;
+            bowlRim.position.set(bowlX, 0.82, bowlZ);
+            g.add(bowlRim);
+
+            const bowlWater = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.02, 22), MAT.windowGlass);
+            bowlWater.position.set(bowlX, 0.78, bowlZ);
+            g.add(bowlWater);
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'cloisterExteriorWings',
+          category: 'Снаружи — клуатр и пристройки',
+          name: 'Наружные стены галерей клуатра без лишних пристроек',
+          targetX: 4.65,
+          targetY: 1.5,
+          targetZ: -0.45,
+          hitRadius: 3.9,
+          build: () => {
+            const g = new THREE.Group();
+
+            // Лишнее зачёркнутое здание у южного крыла клуатра удалено; сохранён открытый двор
+            const frontOuterWall = new THREE.Mesh(new THREE.BoxGeometry(4.42, 2.18, 0.28), MAT.stone);
+            frontOuterWall.position.set(4.55, 1.24, 1.98);
+            g.add(frontOuterWall);
+
+            const rightOuterWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.18, 4.78), MAT.stone);
+            rightOuterWall.position.set(6.64, 1.24, -0.35);
+            g.add(rightOuterWall);
+
+            const backOuterWall = new THREE.Mesh(new THREE.BoxGeometry(4.42, 2.18, 0.28), MAT.stone);
+            backOuterWall.position.set(4.55, 1.24, -2.72);
+            g.add(backOuterWall);
+
+            const leftGalleryBackWall = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.18, 3.95), MAT.stone);
+            leftGalleryBackWall.position.set(2.46, 1.24, -0.45);
+            g.add(leftGalleryBackWall);
+
+            const frontCornice = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.14, 0.36), MAT.stoneTrim);
+            frontCornice.position.set(4.55, 2.38, 1.98);
+            g.add(frontCornice);
+
+            const rightCornice = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 4.86), MAT.stoneTrim);
+            rightCornice.position.set(6.64, 2.38, -0.35);
+            g.add(rightCornice);
+
+            const backCornice = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.14, 0.36), MAT.stoneTrim);
+            backCornice.position.set(4.55, 2.38, -2.72);
+            g.add(backCornice);
+
+            [2.95, 3.75, 4.55, 5.35, 6.15].forEach((wx) => {
+              const win = createRectFramedWindow(0.32, 0.48, 0.08);
+              win.position.set(wx, 1.42, 2.12);
+              g.add(win);
+            });
+
+            [-2.15, -1.35, -0.55, 0.25, 1.05].forEach((wz) => {
+              const win = createRectFramedWindow(0.32, 0.48, 0.08);
+              win.rotation.y = Math.PI / 2;
+              win.position.set(6.78, 1.42, wz);
+              g.add(win);
+            });
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'cloisterPitchedRoofs',
+          category: 'Снаружи — клуатр и пристройки',
+          name: 'Черепичные односкатные кровли галерей клуатра',
+          targetX: 4.55,
+          targetY: 2.55,
+          targetZ: -0.45,
+          hitRadius: 3.9,
+          build: () => {
+            const g = new THREE.Group();
+
+            const frontRoof = new THREE.Mesh(new THREE.BoxGeometry(4.48, 0.16, 0.84), MAT.terracotta);
+            frontRoof.rotation.x = 0.22;
+            frontRoof.position.set(4.55, 2.46, 1.65);
+            g.add(frontRoof);
+
+            const backRoof = new THREE.Mesh(new THREE.BoxGeometry(4.48, 0.16, 0.72), MAT.terracotta);
+            backRoof.rotation.x = -0.22;
+            backRoof.position.set(4.55, 2.46, -2.46);
+            g.add(backRoof);
+
+            const rightRoof = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.16, 4.78), MAT.terracotta);
+            rightRoof.rotation.z = -0.22;
+            rightRoof.position.set(6.29, 2.46, -0.38);
+            g.add(rightRoof);
+
+            const leftRoof = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.16, 4.15), MAT.terracotta);
+            leftRoof.rotation.z = 0.22;
+            leftRoof.position.set(2.81, 2.46, -0.45);
+            g.add(leftRoof);
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'torreDelTesoroCornerTower',
+          category: 'Снаружи — клуатр и пристройки',
+          name: 'Угловая башня Торре дель Тесоро',
+          targetX: 6.38,
+          targetY: 3.6,
+          targetZ: 1.68,
+          hitRadius: 3.6,
+          build: () => {
+            const g = new THREE.Group();
+            const tx = 6.38;
+            const tz = 1.68;
+
+            const lowerShaft = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.35, 1.18), MAT.stone);
+            lowerShaft.position.set(tx, 2.95, tz);
+            g.add(lowerShaft);
+
+            const midCornice = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.12, 1.28), MAT.stoneTrim);
+            midCornice.position.set(tx, 3.66, tz);
+            g.add(midCornice);
+
+            const towerBody = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.28, 1.12), MAT.stoneWarm);
+            towerBody.position.set(tx, 4.34, tz);
+            g.add(towerBody);
+
+            [-0.28, 0, 0.28].forEach((offset) => {
+              const wFront = createCleanArchWindow(0.2, 0.48, 0.1);
+              wFront.position.set(tx + offset, 4.16, tz + 0.55);
+              g.add(wFront);
+
+              const wSide = createCleanArchWindow(0.2, 0.48, 0.1);
+              wSide.rotation.y = Math.PI / 2;
+              wSide.position.set(tx + 0.55, 4.16, tz + offset);
+              g.add(wSide);
+            });
+
+            const ledge = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.14, 1.28), MAT.stoneTrim);
+            ledge.position.set(tx, 5.04, tz);
+            g.add(ledge);
+
+            [[-0.56, -0.56], [0.56, -0.56], [-0.56, 0.56], [0.56, 0.56]].forEach(([dx, dz]) => {
+              const pin = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.34, 6), MAT.stoneWarm);
+              pin.position.set(tx + dx, 5.26, tz + dz);
+              g.add(pin);
+            });
+
+            // Ступенчатый пирамидальный шпиль башни
+            const tiers = 5;
+            for (let t = 0; t < tiers; t++) {
+              const w = 0.94 - t * 0.16;
+              const tierBox = new THREE.Mesh(new THREE.BoxGeometry(w, 0.22, w), MAT.stoneRoof);
+              tierBox.position.set(tx, 5.22 + t * 0.22, tz);
+              g.add(tierBox);
+            }
+
+            const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 0.42, 6), MAT.gold);
+            finial.position.set(tx, 6.42, tz);
+            g.add(finial);
+
+            applyShadows(g);
+            return g;
+          }
+        },
+        {
+          id: 'bellsCrossesAndFinials',
+          category: 'Снаружи — завершение',
+          name: 'Колокола, кресты и финальные шпили',
+          targetX: 0,
+          targetY: 8.6,
+          targetZ: 2.35,
+          hitRadius: 3.8,
+          build: () => {
+            const g = new THREE.Group();
+
+            [-2.26, 2.26].forEach((tx) => {
+              [-0.24, 0.24].forEach((bx) => {
+                const bell = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 14), MAT.bronze);
+                bell.position.set(tx + bx, 6.28, 2.66);
+                g.add(bell);
+              });
+
+              const cv = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.05), MAT.gold);
+              cv.position.set(tx, 10.68, 2.52);
+              g.add(cv);
+
+              const ch = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.05), MAT.gold);
+              ch.position.set(tx, 10.74, 2.52);
+              g.add(ch);
+            });
+
+            const frontCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.05), MAT.gold);
+            frontCrossV.position.set(0, 8.76, 2.1);
+            g.add(frontCrossV);
+
+            const frontCrossH = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.05), MAT.gold);
+            frontCrossH.position.set(0, 8.84, 2.1);
+            g.add(frontCrossH);
+
+            const berCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.44, 0.045), MAT.gold);
+            berCrossV.position.set(1.95, 9.52, -5.25);
+            g.add(berCrossV);
+
+            const berCrossH = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.045, 0.045), MAT.gold);
+            berCrossH.position.set(1.95, 9.58, -5.25);
+            g.add(berCrossH);
+
+            applyShadows(g);
+            return g;
+          }
+        }
+      ];
+
+      // =========================================================================
+      // 7. СОСТОЯНИЕ ИГРЫ, АНИМАЦИЯ УСТАНОВКИ И ПОДСКАЗКА (?)
+      // =========================================================================
+      const installedParts = new Set();
+      const partGroups = new Map();
+      const placementAnimations = [];
+      const assemblyGroup = new THREE.Group();
+      scene.add(assemblyGroup);
+
+      let activePartIndex = null;
+      let isInterior = false;
+      let isCutaway = false;
+      let isDrawerCollapsed = false;
+      let isHintActive = false;
+
+      let hintBeaconGroup = null;
+      let hintBeaconRingMat = null;
+
+      const CUTAWAY_PART_IDS = new Set([
+        'westNaveBarrelVault',
+        'eastNaveBarrelVault',
+        'transeptBarrelVaults',
+        'presbyteryVault',
+        'ribbedStoneRoofs',
+        'crossingCimborrioDome'
+      ]);
+
+      const counterTextEl = document.getElementById('counter-text');
+      const selectedCategoryEl = document.getElementById('selected-category');
+      const selectedNameEl = document.getElementById('selected-name');
+      const partsStripEl = document.getElementById('parts-strip');
+      const toastBannerEl = document.getElementById('toast-banner');
+      const toastTextEl = document.getElementById('toast-text');
+      const btnHint = document.getElementById('btn-hint');
+      const historyModal = document.getElementById('history-modal');
+      let toastTimer = null;
+
+      function isAssemblyComplete() {
+        return installedParts.size === TOTAL_PARTS;
+      }
+
+      function openHistoryModal(force = false) {
+        if (!force && !isAssemblyComplete()) {
+          showToast('Историческая справка откроется после полной сборки собора (38 / 38)');
+          return;
+        }
+        sound.playTap();
+        if (historyModal) {
+          historyModal.classList.remove('hidden');
+          historyModal.classList.add('flex');
+        }
+      }
+
+      function closeHistoryModal() {
+        sound.playTap();
+        if (historyModal) {
+          historyModal.classList.add('hidden');
+          historyModal.classList.remove('flex');
+        }
+      }
+
+      function showToast(message) {
+        if (!toastBannerEl || !toastTextEl) return;
+        toastTextEl.textContent = message;
+        toastBannerEl.style.opacity = '1';
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastBannerEl.style.opacity = '0';
+        }, 2100);
+      }
+
+      function applyCutaway() {
+        partGroups.forEach((grp, id) => {
+          if (CUTAWAY_PART_IDS.has(id)) {
+            grp.visible = !isCutaway;
+          }
+        });
+      }
+
+      function disposeTransientObject(root) {
+        if (!root) return;
+        root.traverse((obj) => {
+          if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+            obj.geometry.dispose();
+          }
+          if (obj.material) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => {
+              if (m && m.userData && m.userData.isTransient && typeof m.dispose === 'function') {
+                m.dispose();
+              }
+            });
+          }
+        });
+      }
+
+      function clearHintBeacon() {
+        isHintActive = false;
+        if (btnHint) {
+          btnHint.style.borderColor = '';
+          btnHint.style.backgroundColor = '';
+        }
+        if (hintBeaconGroup) {
+          scene.remove(hintBeaconGroup);
+          disposeTransientObject(hintBeaconGroup);
+          hintBeaconGroup = null;
+        }
+        hintBeaconRingMat = null;
+      }
+
+      function showHintBeaconForActivePart() {
+        clearHintBeacon();
+        if (activePartIndex === null) return;
+        const part = PARTS_DATA[activePartIndex];
+        if (!part || installedParts.has(part.id)) return;
+
+        isHintActive = true;
+        if (btnHint) {
+          btnHint.style.borderColor = '#edd08c';
+          btnHint.style.backgroundColor = 'rgba(72, 54, 22, 0.95)';
+        }
+
+        hintBeaconGroup = new THREE.Group();
+        hintBeaconGroup.position.set(part.targetX, part.targetY, part.targetZ);
+
+        hintBeaconRingMat = new THREE.MeshBasicMaterial({
+          color: 0xf5c85c,
+          transparent: true,
+          opacity: 0.9,
+          side: THREE.DoubleSide,
+          depthTest: false,
+          depthWrite: false
+        });
+        hintBeaconRingMat.userData.isTransient = true;
+
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.56, 0.78, 36), hintBeaconRingMat);
+        ring.rotation.x = -Math.PI / 2;
+        hintBeaconGroup.add(ring);
+
+        const coreMat = new THREE.MeshBasicMaterial({
+          color: 0xffe08a,
+          transparent: true,
+          opacity: 0.85,
+          depthTest: false,
+          depthWrite: false
+        });
+        coreMat.userData.isTransient = true;
+
+        const core = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 18), coreMat);
+        hintBeaconGroup.add(core);
+
+        const pinMat = new THREE.MeshBasicMaterial({
+          color: 0xf5c85c,
+          transparent: true,
+          opacity: 0.28,
+          depthTest: false,
+          depthWrite: false
+        });
+        pinMat.userData.isTransient = true;
+
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.7, 12), pinMat);
+        pin.position.y = 0.85;
+        hintBeaconGroup.add(pin);
+
+        scene.add(hintBeaconGroup);
+      }
+
+      function getCardIconSvg(isDone) {
+        if (isDone) {
+          return `<svg class="w-3.5 h-3.5 text-emerald-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>`;
+        }
+        return `<svg class="w-3.5 h-3.5 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>`;
+      }
+
+      function updateStatusUI() {
+        if (counterTextEl) counterTextEl.textContent = `${installedParts.size} / ${TOTAL_PARTS}`;
+
+        if (isAssemblyComplete()) {
+          if (selectedCategoryEl) selectedCategoryEl.textContent = `СБОРКА ЗАВЕРШЕНА (${TOTAL_PARTS} / ${TOTAL_PARTS})`;
+          if (selectedNameEl) selectedNameEl.textContent = 'Все 38 деталей Собора Святого Иакова установлены';
+          return;
+        }
+
+        if (activePartIndex === null) {
+          if (selectedCategoryEl) selectedCategoryEl.textContent = 'СВОБОДНЫЙ ПОДИУМ · 38 ДЕТАЛЕЙ';
+          if (selectedNameEl) selectedNameEl.textContent = 'Выберите деталь в перечне и нажмите на её место на соборе';
+          return;
+        }
+
+        const part = PARTS_DATA[activePartIndex];
+        if (!part) return;
+        const isDone = installedParts.has(part.id);
+        if (selectedCategoryEl) selectedCategoryEl.textContent = part.category;
+        if (selectedNameEl) selectedNameEl.textContent = isDone
+          ? `${activePartIndex + 1}. ${part.name} (установлено)`
+          : `${activePartIndex + 1}. ${part.name} — нажмите куда установить`;
+      }
+
+      function renderPartsStrip() {
+        if (!partsStripEl) return;
+        partsStripEl.innerHTML = '';
+        PARTS_DATA.forEach((part, idx) => {
+          const isDone = installedParts.has(part.id);
+          const isSel = activePartIndex !== null && idx === activePartIndex;
+          const card = document.createElement('div');
+          card.setAttribute('role', 'button');
+          card.setAttribute('tabindex', '0');
+          card.dataset.index = String(idx);
+          card.className = `part-card ${isDone ? 'installed' : ''} ${isSel ? 'selected' : ''}`;
+          card.innerHTML = `
+            <div class="w-5 h-5 rounded-lg flex items-center justify-center ${isDone ? 'bg-emerald-500/20' : 'bg-amber-500/20'}">
+              ${getCardIconSvg(isDone)}
+            </div>
+            <div class="part-card-title">${idx + 1}. ${part.name}</div>
+          `;
+          partsStripEl.appendChild(card);
+        });
+      }
+
+      let highlightTimer = null;
+      function pulseInstalledPart(partId) {
+        const grp = partGroups.get(partId);
+        if (!grp) return;
+        if (highlightTimer) clearTimeout(highlightTimer);
+
+        const touchedMats = new Set();
+        grp.traverse((child) => {
+          if (child.isMesh && child.material && child.material.emissive) {
+            touchedMats.add(child.material);
+            child.material.emissive.setHex(0x3a2a10);
+          }
+        });
+
+        highlightTimer = setTimeout(() => {
+          touchedMats.forEach((m) => {
+            if (m && m.emissive) m.emissive.setHex(0x000000);
+          });
+        }, 650);
+      }
+
+      function selectPart(idx, shouldScroll = false) {
+        clearHintBeacon();
+
+        if (idx === null) {
+          activePartIndex = null;
+          renderPartsStrip();
+          updateStatusUI();
+          return;
+        }
+
+        if (activePartIndex === idx && PARTS_DATA[idx] && !installedParts.has(PARTS_DATA[idx].id)) {
+          activePartIndex = null;
+          renderPartsStrip();
+          updateStatusUI();
+          return;
+        }
+
+        activePartIndex = Math.max(0, Math.min(PARTS_DATA.length - 1, idx));
+        const part = PARTS_DATA[activePartIndex];
+        renderPartsStrip();
+        updateStatusUI();
+
+        if (part && installedParts.has(part.id)) {
+          pulseInstalledPart(part.id);
+        }
+
+        if (shouldScroll && partsStripEl) {
+          const activeCard = partsStripEl.children[activePartIndex];
+          if (activeCard && typeof activeCard.scrollIntoView === 'function') {
+            activeCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          }
+        }
+      }
+
+      function installPartById(id, silent = false) {
+        if (installedParts.has(id)) return true;
+        const part = PARTS_DATA.find((p) => p.id === id);
+        if (!part) return false;
+
+        try {
+          const grp = part.build();
+          grp.userData.partId = part.id;
+          grp.position.set(0, 0.85, 0);
+          assemblyGroup.add(grp);
+          partGroups.set(part.id, grp);
+          installedParts.add(part.id);
+          placementAnimations.push({ group: grp, progress: 0 });
+
+          if (CUTAWAY_PART_IDS.has(part.id) && isCutaway) {
+            applyCutaway();
+          }
+
+          if (!silent) {
+            clearHintBeacon();
+            const isComplete = isAssemblyComplete();
+            sound.playPlace(isComplete);
+
+            let nextIdx = null;
+            for (let i = 0; i < PARTS_DATA.length; i++) {
+              const candidateIdx = (activePartIndex !== null ? activePartIndex + 1 + i : i) % PARTS_DATA.length;
+              if (!installedParts.has(PARTS_DATA[candidateIdx].id)) {
+                nextIdx = candidateIdx;
+                break;
+              }
+            }
+            activePartIndex = nextIdx;
+            renderPartsStrip();
+            updateStatusUI();
+
+            if (nextIdx !== null && partsStripEl) {
+              const nextCard = partsStripEl.children[nextIdx];
+              if (nextCard && typeof nextCard.scrollIntoView === 'function') {
+                nextCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+              }
+            }
+
+            if (isComplete) {
+              showToast('Собор Святого Иакова полностью собран (38 / 38)');
+              setTimeout(() => {
+                if (isAssemblyComplete()) {
+                  openHistoryModal(true);
+                }
+              }, 420);
+            } else {
+              showToast(`Деталь установлена (${installedParts.size} / ${TOTAL_PARTS})`);
+            }
+          }
+          return true;
+        } catch (_e) {
+          showToast('Не удалось построить деталь');
+          return false;
+        }
+      }
+
+      function resetAssemblyToZero() {
+        sound.playTap();
+        clearHintBeacon();
+        if (historyModal) {
+          historyModal.classList.add('hidden');
+          historyModal.classList.remove('flex');
+        }
+        swingingCenserPivot = null;
+        placementAnimations.length = 0;
+        activePartIndex = null;
+
+        while (assemblyGroup.children.length > 0) {
+          assemblyGroup.remove(assemblyGroup.children[0]);
+        }
+        partGroups.clear();
+        installedParts.clear();
+
+        isCutaway = false;
+        if (btnCutaway) btnCutaway.style.borderColor = '';
+
+        isInterior = false;
+        if (interiorLabelEl) interiorLabelEl.textContent = 'Внутри';
+        if (cameraRig) cameraRig.setMinDistance(0.55);
+        startCameraTransition(EXTERIOR_CAM_POS, EXTERIOR_TARGET, 46);
+
+        if (partsStripEl) partsStripEl.scrollTo({ left: 0, behavior: 'smooth' });
+        renderPartsStrip();
+        updateStatusUI();
+        showToast('Сборка сброшена: 0 / 38');
+      }
+
+      if (partsStripEl) {
+        partsStripEl.addEventListener('click', (e) => {
+          const card = e.target.closest('.part-card');
+          if (!card) return;
+          const idx = Number(card.dataset.index);
+          if (!Number.isNaN(idx)) {
+            sound.playTap();
+            selectPart(idx, false);
+          }
+        });
+      }
+
+      // =========================================================================
+      // 8. УСТАНОВКА НАЖАТИЕМ ПО ЦЕЛЕВОЙ ЗОНЕ
+      // =========================================================================
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      function attemptTapToPlace(clientX, clientY) {
+        if (!renderer) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        const targets = [...assemblyGroup.children, podiumHitSurface];
+        const hits = raycaster.intersectObjects(targets, true);
+        if (hits.length === 0) return;
+
+        if (activePartIndex === null) {
+          showToast('Сначала выберите деталь в перечне внизу');
+          return;
+        }
+
+        const part = PARTS_DATA[activePartIndex];
+        if (!part) return;
+        if (installedParts.has(part.id)) {
+          showToast('Эта деталь уже установлена');
+          return;
+        }
+
+        const targetVec = new THREE.Vector3(part.targetX, part.targetY, part.targetZ);
+        const radius = part.hitRadius || 3.4;
+
+        let matched = false;
+        for (let i = 0; i < hits.length; i++) {
+          const pt = hits[i].point;
+          const dist3D = pt.distanceTo(targetVec);
+          const distXZ = Math.hypot(pt.x - targetVec.x, pt.z - targetVec.z);
+          if (dist3D <= radius || (distXZ <= radius * 0.88 && Math.abs(pt.y - targetVec.y) <= radius * 1.2)) {
+            matched = true;
+            break;
+          }
+        }
+
+        if (!matched) {
+          const rayDist = raycaster.ray.distanceToPoint(targetVec);
+          if (rayDist <= radius * 0.62) {
+            matched = true;
+          }
+        }
+
+        if (matched) {
+          installPartById(part.id, false);
+        } else {
+          sound.playError();
+          showToast('Неверное место — выберите другую зону на соборе');
+        }
+      }
+
+      if (renderer && renderer.domElement) {
+        let tapStart = null;
+
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+          tapStart = { x: e.clientX, y: e.clientY, time: performance.now() };
+        });
+
+        renderer.domElement.addEventListener('pointerup', (e) => {
+          if (!tapStart) return;
+          const movedDist = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
+          const elapsed = performance.now() - tapStart.time;
+          tapStart = null;
+
+          if (movedDist < 12 && elapsed < 500) {
+            attemptTapToPlace(e.clientX, e.clientY);
+          }
+        });
+
+        renderer.domElement.addEventListener('pointercancel', () => {
+          tapStart = null;
+        });
+      }
+
+      // =========================================================================
+      // 9. КАМЕРА, ПОДСКАЗКА (?), СВОРАЧИВАЕМАЯ ПАНЕЛЬ И МОДАЛЬНОЕ ОКНО
+      // =========================================================================
+      let camTransition = null;
+      function startCameraTransition(pos, lookAt, fov = 46) {
+        camTransition = {
+          fromPos: camera.position.clone(),
+          toPos: pos.clone(),
+          fromLook: cameraRig ? cameraRig.target.clone() : EXTERIOR_TARGET.clone(),
+          toLook: lookAt.clone(),
+          fromFov: camera.fov,
+          toFov: fov,
+          progress: 0
+        };
+      }
+
+      if (btnHint) {
+        btnHint.addEventListener('click', () => {
+          sound.playTap();
+          if (activePartIndex === null) {
+            showToast('Сначала выберите деталь в перечне внизу');
+            return;
+          }
+          const part = PARTS_DATA[activePartIndex];
+          if (!part || installedParts.has(part.id)) {
+            showToast('Эта деталь уже установлена');
+            return;
+          }
+          if (isHintActive) {
+            clearHintBeacon();
+          } else {
+            showHintBeaconForActivePart();
+            showToast(`Подсказка: нажмите на отмеченную точку («${part.name}»)`);
+          }
+        });
+      }
+
+      const drawerBodyEl = document.getElementById('drawer-body');
+      const drawerToggleLabelEl = document.getElementById('drawer-toggle-label');
+      const drawerChevronEl = document.getElementById('drawer-chevron');
+
+      document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
+        sound.playTap();
+        isDrawerCollapsed = !isDrawerCollapsed;
+        if (drawerBodyEl) drawerBodyEl.classList.toggle('collapsed', isDrawerCollapsed);
+        if (drawerToggleLabelEl) drawerToggleLabelEl.textContent = isDrawerCollapsed ? 'Развернуть' : 'Свернуть';
+        if (drawerChevronEl) drawerChevronEl.style.transform = isDrawerCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+      });
+
+      document.getElementById('btn-restart').addEventListener('click', resetAssemblyToZero);
+
+      const interiorLabelEl = document.getElementById('interior-label');
+      document.getElementById('btn-interior').addEventListener('click', () => {
+        sound.playTap();
+        isInterior = !isInterior;
+        if (isInterior) {
+          if (interiorLabelEl) interiorLabelEl.textContent = 'Снаружи';
+          if (cameraRig) cameraRig.setMinDistance(0.35);
+          startCameraTransition(INTERIOR_CAM_POS, INTERIOR_TARGET, 68);
+        } else {
+          if (interiorLabelEl) interiorLabelEl.textContent = 'Внутри';
+          if (cameraRig) cameraRig.setMinDistance(0.55);
+          startCameraTransition(EXTERIOR_CAM_POS, EXTERIOR_TARGET, 46);
+        }
+      });
+
+      const btnCutaway = document.getElementById('btn-cutaway');
+      btnCutaway.addEventListener('click', () => {
+        sound.playTap();
+        isCutaway = !isCutaway;
+        applyCutaway();
+        btnCutaway.style.borderColor = isCutaway ? '#dfa944' : '';
+      });
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        sound.playTap();
+        if (cameraRig) cameraRig.dolly(0.8);
+      });
+
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        sound.playTap();
+        if (cameraRig) cameraRig.dolly(1.24);
+      });
+
+      document.getElementById('btn-reset-cam').addEventListener('click', () => {
+        sound.playTap();
+        isInterior = false;
+        if (interiorLabelEl) interiorLabelEl.textContent = 'Внутри';
+        if (cameraRig) cameraRig.setMinDistance(0.55);
+        startCameraTransition(EXTERIOR_CAM_POS, EXTERIOR_TARGET, 46);
+      });
+
+      const iconSoundOn = document.getElementById('icon-sound-on');
+      const iconSoundOff = document.getElementById('icon-sound-off');
+      document.getElementById('btn-sound').addEventListener('click', () => {
+        sound.enabled = !sound.enabled;
+        if (iconSoundOn) iconSoundOn.classList.toggle('hidden', !sound.enabled);
+        if (iconSoundOff) iconSoundOff.classList.toggle('hidden', sound.enabled);
+        if (sound.enabled) sound.playTap();
+      });
+
+      document.getElementById('btn-close-history').addEventListener('click', closeHistoryModal);
+      if (historyModal) {
+        historyModal.addEventListener('click', (e) => {
+          if (e.target === historyModal) closeHistoryModal();
+        });
+      }
+
+      window.addEventListener('resize', () => {
+        const w = Math.max(1, window.innerWidth);
+        const h = Math.max(1, window.innerHeight);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        if (renderer) renderer.setSize(w, h);
+      });
+
+      // =========================================================================
+      // 10. СТАРТ НА ПУСТОМ ПОДИУМЕ (0 / 38) И ЦИКЛ РЕНДЕРА
+      // =========================================================================
+      installedParts.clear();
+      activePartIndex = null;
+      clearHintBeacon();
+      renderPartsStrip();
+      updateStatusUI();
+
+      const clock = new THREE.Clock();
+
+      function renderLoop() {
+        requestAnimationFrame(renderLoop);
+        try {
+          const elapsed = clock.getElapsedTime();
+
+          for (let i = placementAnimations.length - 1; i >= 0; i--) {
+            const anim = placementAnimations[i];
+            anim.progress += 0.08;
+            const t = Math.min(1, anim.progress);
+            const ease = 1 - Math.pow(1 - t, 3);
+            anim.group.position.y = (1 - ease) * 0.85;
+            if (t >= 1) {
+              anim.group.position.y = 0;
+              placementAnimations.splice(i, 1);
+            }
+          }
+
+          if (swingingCenserPivot && installedParts.has('botafumeiroCenser')) {
+            swingingCenserPivot.rotation.z = Math.sin(elapsed * 1.45) * 0.085;
+            swingingCenserPivot.rotation.x = Math.cos(elapsed * 1.1) * 0.03;
+          }
+
+          if (isHintActive && hintBeaconGroup) {
+            const pulse = 1 + Math.sin(elapsed * 5.0) * 0.16;
+            hintBeaconGroup.scale.set(pulse, pulse, pulse);
+            if (hintBeaconRingMat) {
+              hintBeaconRingMat.opacity = 0.68 + Math.sin(elapsed * 5.0) * 0.25;
+            }
+          }
+
+          if (camTransition) {
+            camTransition.progress += 0.045;
+            const t = Math.min(1, camTransition.progress);
+            const ease = 1 - Math.pow(1 - t, 3);
+            camera.position.lerpVectors(camTransition.fromPos, camTransition.toPos, ease);
+            if (cameraRig) {
+              cameraRig.target.lerpVectors(camTransition.fromLook, camTransition.toLook, ease);
+            }
+            camera.fov = camTransition.fromFov + (camTransition.toFov - camTransition.fromFov) * ease;
+            camera.updateProjectionMatrix();
+            if (t >= 1) {
+              camTransition = null;
+              if (cameraRig) cameraRig.syncFromCamera();
+            }
+          }
+
+          if (cameraRig) cameraRig.update();
+          if (renderer) renderer.render(scene, camera);
+        } catch (_e) {}
+      }
+
+      renderLoop();
+    }
+  </script>
+</body>
+</html>
